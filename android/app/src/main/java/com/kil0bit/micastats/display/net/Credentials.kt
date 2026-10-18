@@ -15,6 +15,8 @@ interface CredentialStore {
     fun deviceId(): String
     fun byFingerprint(fingerprint: String): SavedPc?
     fun byPcId(pcId: String): SavedPc?
+    /** The pairing last reached at this address, so a typed or USB address is checked too. */
+    fun byAddress(host: String, port: Int): SavedPc?
     fun last(): SavedPc?
     fun save(pc: SavedPc)
     fun forget(pcId: String)
@@ -27,6 +29,7 @@ class MemoryCredentialStore(private val id: String) : CredentialStore {
     override fun deviceId() = id
     @Synchronized override fun byFingerprint(fingerprint: String) = pcs.values.firstOrNull { it.fingerprint == fingerprint }
     @Synchronized override fun byPcId(pcId: String) = pcs[pcId]
+    @Synchronized override fun byAddress(host: String, port: Int) = pcs.values.firstOrNull { it.lastHost == host && it.lastPort == port }
     @Synchronized override fun last() = lastId?.let { pcs[it] }
     @Synchronized override fun save(pc: SavedPc) {
         pcs[pc.pcId] = pc

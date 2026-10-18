@@ -1,7 +1,9 @@
 package com.kil0bit.micastats.display.net
 
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import com.kil0bit.micastats.display.protocol.Protocol
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.OutputStreamWriter
 import java.net.InetSocketAddress
 import java.security.MessageDigest
@@ -50,11 +52,20 @@ class TlsOpener(private val connectTimeoutMs: Int = 5000, private val readTimeou
 
 /** One open, verified-later TLS link with line reading and writing. */
 class Link(private val socket: SSLSocket, val fingerprint: String) : AutoCloseable {
-    private val reader = BufferedReader(InputStreamReader(socket.inputStream, Charsets.UTF_8))
+    private val input = BufferedInputStream(socket.inputStream)
     private val writer = OutputStreamWriter(socket.outputStream, Charsets.UTF_8)
 
-    /** The next line, or null when the PC closed the link. */
-    fun readLine(): String? = reader.readLine()
+    /** The next line, or null when the PC closed the link. A line longer than the protocol allows ends the link. */
+    fun readLine(): String? {
+        val line = ByteArrayOutputStream()
+        while (true) {
+            val b = input.read()
+            if (b < 0) return if (line.size() == 0) null else line.toString(Charsets.UTF_8.name())
+            if (b == NEWLINE) return line.toString(Charsets.UTF_8.name()).trimEnd(CARRIAGE_RETURN)
+            if (line.size() >= Protocol.MAX_LINE) throw IOException("Line too long")
+            line.write(b)
+        }
+    }
 
     @Synchronized
     fun send(line: String) {
@@ -62,7 +73,15 @@ class Link(private val socket: SSLSocket, val fingerprint: String) : AutoCloseab
         writer.flush()
     }
 
+    /** Closes at once: a TLS close would otherwise wait for the PC to answer it, up to the read timeout. */
     override fun close() {
+        runCatching { socket.soTimeout = 1 }
+        runCatching { socket.setSoLinger(true, 0) }
         runCatching { socket.close() }
+    }
+
+    private companion object {
+        const val NEWLINE = 10
+        const val CARRIAGE_RETURN = '\u000D'
     }
 }

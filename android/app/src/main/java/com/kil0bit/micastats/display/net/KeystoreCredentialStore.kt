@@ -33,6 +33,7 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
 
     override fun byFingerprint(fingerprint: String) = all().firstOrNull { it.fingerprint == fingerprint }
     override fun byPcId(pcId: String) = all().firstOrNull { it.pcId == pcId }
+    override fun byAddress(host: String, port: Int) = all().firstOrNull { it.lastHost == host && it.lastPort == port }
     override fun last(): SavedPc? = prefs.getString("last", null)?.let { byPcId(it) }
 
     @Synchronized

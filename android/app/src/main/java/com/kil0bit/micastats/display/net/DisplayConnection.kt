@@ -69,6 +69,8 @@ class DisplayConnection(
     val stale: StateFlow<Boolean> = _stale
 
     @Volatile private var link: Link? = null
+    /** The link on which this phone sent a pairing code; a token is only accepted there. */
+    @Volatile private var codeSentOn: Link? = null
     @Volatile private var lastSnapshotAt = 0L
     private var job: Job? = null
     private var ticker: Job? = null
@@ -86,6 +88,7 @@ class DisplayConnection(
 
     fun submitCode(code: String) {
         val current = link ?: return
+        codeSentOn = current
         scope.launch(Dispatchers.IO) { runCatching { current.send(Protocol.pair(code)) } }
     }
 
@@ -123,8 +126,10 @@ class DisplayConnection(
         val opened = runInterruptible { opener.open(target.host, target.port) }
         link = opened
         val known = store.byFingerprint(opened.fingerprint)
-        // A PC we paired with that now shows another certificate is not that PC.
-        if (known == null && target.pcId != null && store.byPcId(target.pcId) != null) throw Fatal(FailReason.IdentityChanged)
+        // A PC we paired with — by its id or the address we reached it at — that now shows
+        // another certificate is not that PC. Discovery only hints at addresses; the pairing decides.
+        val saved = target.pcId?.let(store::byPcId) ?: store.byAddress(target.host, target.port)
+        if (known == null && saved != null) throw Fatal(FailReason.IdentityChanged)
         opened.send(Protocol.hello(store.deviceId(), deviceName, known?.token, wantsProcesses))
         var token = known?.token
         while (true) {
@@ -139,9 +144,16 @@ class DisplayConnection(
                     "muted" -> throw Fatal(FailReason.Muted)
                     else -> _state.value
                 }
-                is Incoming.Paired -> token = message.token
+                is Incoming.Paired -> {
+                    // Only after this phone typed a code on this very link.
+                    if (codeSentOn !== opened) throw IOException("Unexpected pairing")
+                    token = message.token
+                }
                 is Incoming.Welcome -> {
                     val pairedToken = token ?: throw IOException("Welcomed without a token")
+                    if (known != null && message.pcId != known.pcId) throw Fatal(FailReason.IdentityChanged)
+                    val existing = store.byPcId(message.pcId)
+                    if (known == null && existing != null && existing.fingerprint != opened.fingerprint) throw Fatal(FailReason.IdentityChanged)
                     store.save(SavedPc(message.pcId, message.pcName, opened.fingerprint, pairedToken, target.host, target.port))
                     _state.value = ConnectionState.Live(target, message.pcName)
                     onLive()

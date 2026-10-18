@@ -170,7 +170,6 @@ class DisplayConnectionTest {
 
     @Test
     fun reconnects_with_backoff_after_server_restart() = runBlocking<Unit> {
-        store.save(SavedPc("pc-1", "Laptop", "", "secret-token", "127.0.0.1", 1))
         var pc = pc()
         val port = pc.port
         val connection = connection()
@@ -214,6 +213,67 @@ class DisplayConnectionTest {
         assertTrue(withTimeout(5000) { connection.stale.first { it } })
         peer.snapshot()
         withTimeout(5000) { connection.stale.first { !it } }
+    }
+
+    @Test
+    fun paired_without_sending_a_code_is_ignored() = runBlocking<Unit> {
+        val pc = pc()
+        val connection = connection()
+        connection.connect(target(pc.port))
+        val peer = pc.next()
+        peer.read()
+
+        peer.send("""{"type":"paired","token":"forced"}""")
+        peer.welcome()
+
+        withTimeout(5000) { connection.state.first { it is ConnectionState.Reconnecting } }
+        assertNull(store.byPcId("pc-1"))
+    }
+
+    @Test
+    fun welcome_as_a_saved_pc_with_another_certificate_is_refused() = runBlocking<Unit> {
+        store.save(SavedPc("pc-1", "Laptop", "AA".repeat(32), "secret-token", "10.0.0.9", 47615))
+        val pc = pc()
+        val connection = connection()
+        connection.connect(target(pc.port))
+        val peer = pc.next()
+        peer.read()
+        peer.send("""{"type":"pairing","state":"enter-code"}""")
+        withTimeout(5000) { connection.state.first { it is ConnectionState.EnterCode } }
+        connection.submitCode("000000")
+        peer.read()
+        peer.send("""{"type":"paired","token":"impostor"}""")
+        peer.welcome()
+
+        val failed = withTimeout(5000) { connection.state.first { it is ConnectionState.Failed } } as ConnectionState.Failed
+        assertEquals(FailReason.IdentityChanged, failed.reason)
+        assertEquals("secret-token", store.byPcId("pc-1")!!.token)
+    }
+
+    @Test
+    fun saved_address_with_another_certificate_fails_without_a_discovery_id() = runBlocking<Unit> {
+        val pc = pc()
+        store.save(SavedPc("pc-1", "Laptop", "AA".repeat(32), "secret-token", "127.0.0.1", pc.port))
+        val connection = connection()
+
+        connection.connect(target(pc.port))
+
+        val failed = withTimeout(5000) { connection.state.first { it is ConnectionState.Failed } } as ConnectionState.Failed
+        assertEquals(FailReason.IdentityChanged, failed.reason)
+    }
+
+    @Test
+    fun overlong_line_drops_the_link() = runBlocking<Unit> {
+        val pc = pc()
+        val connection = connection()
+        connection.connect(target(pc.port))
+        val peer = pc.next()
+        peer.read()
+        peer.send("""{"type":"pairing","state":"waiting"}""")
+        withTimeout(5000) { connection.state.first { it is ConnectionState.WaitingForOwner } }
+        peer.send("x".repeat(Protocol.MAX_LINE + 10))
+
+        withTimeout(5000) { connection.state.first { it is ConnectionState.Reconnecting } }
     }
 
     @Test

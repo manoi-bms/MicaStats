@@ -19,6 +19,8 @@
     <string name="failed_muted">ตอนนี้พีซีนี้ยังไม่รับการจับคู่จากอุปกรณ์นี้ ลองใหม่ในอีกไม่กี่นาที</string>
     <string name="failed_identity">ตัวตนของพีซีนี้เปลี่ยนไป หากติดตั้ง MicaStats ใหม่หรือเป็นพีซีเครื่องอื่น ให้ลืมพีซีนี้แล้วจับคู่ใหม่</string>
     <string name="failed_known">พีซีรู้จักอุปกรณ์ที่มีตัวตนนี้อยู่แล้ว ลบออกในการตั้งค่า MicaStats แล้วจับคู่ใหม่</string>
+    <string name="check_code">รหัสตรวจสอบ: %1$s การแจ้งเตือนบนพีซีต้องแสดงรหัสเดียวกัน หากไม่ตรง อย่าจับคู่</string>
+    <string name="forget_warning">ลืมพีซีนี้เฉพาะเมื่อแน่ใจว่าติดตั้ง MicaStats ใหม่หรือเป็นพีซีเครื่องอื่น มิฉะนั้นอาจมีผู้แอบอ้างเป็นพีซีของคุณ</string>
     <string name="try_again">ลองอีกครั้ง</string>
     <string name="choose_pc">เลือกพีซีเครื่องอื่น</string>
     <string name="forget_pc">ลืมพีซีนี้</string>

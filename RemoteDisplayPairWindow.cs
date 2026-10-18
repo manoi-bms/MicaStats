@@ -111,6 +111,8 @@ namespace Kil0bitSystemMonitor
                 Margin = new Thickness(0, 2, 0, 2),
             });
             _stack.Children.Add(Body(UiText.Tr("The code works for 2 minutes.")));
+            if (_host.CheckCode is { } check)
+                _stack.Children.Add(Body(UiText.Format("The device must show the check code {0}. If it shows another, click Cancel.", check)));
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             buttons.Children.Add(ToastButton.Create(UiText.Tr("Cancel"), Cyan, primary: false, Colors.White, ClickNotNow));
             _stack.Children.Add(buttons);

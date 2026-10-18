@@ -120,7 +120,9 @@ class DisplayConnectionTest {
         peer.send("""{"type":"pairing","state":"waiting"}""")
         withTimeout(5000) { connection.state.first { it is ConnectionState.WaitingForOwner } }
         peer.send("""{"type":"pairing","state":"enter-code"}""")
-        withTimeout(5000) { connection.state.first { it is ConnectionState.EnterCode } }
+        val entering = withTimeout(5000) { connection.state.first { it is ConnectionState.EnterCode } } as ConnectionState.EnterCode
+        // The check code the owner compares with the one on the PC's notice.
+        assertEquals(9, entering.check.length)
         connection.submitCode("123456")
         assertEquals("123456", peer.read()["code"]!!.jsonPrimitive.content)
         peer.send("""{"type":"paired","token":"secret-token"}""")

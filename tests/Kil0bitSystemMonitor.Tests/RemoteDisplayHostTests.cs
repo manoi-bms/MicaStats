@@ -198,6 +198,19 @@ public sealed class RemoteDisplayHostTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task check_code_comes_from_the_certificate_once_running()
+    {
+        Assert.Null(_host.CheckCode);
+        _config.RemoteDisplayPort = FreePortPair();
+        _config.RemoteDisplayEnabled = true;
+        await _host.ApplyAsync();
+
+        Assert.Matches("^[0-9A-F]{4} [0-9A-F]{4}$", _host.CheckCode!);
+        Assert.StartsWith(_host.CheckCode!.Replace(" ", ""), DisplayCertificate.Fingerprint(
+            DisplayCertificate.LoadOrCreate(Path.Combine(Path.GetTempPath(), "micastats-display-tests", "host.cert"))));
+    }
+
+    [Fact]
     public async Task usb_bridge_runs_only_when_allowed()
     {
         int port = FreePortPair();

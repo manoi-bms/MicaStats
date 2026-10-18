@@ -312,5 +312,6 @@
   "{0}: connected": "{0}: เชื่อมต่อแล้ว",
   "{0}: allow USB debugging on the phone": "{0}: อนุญาตการแก้ไขข้อบกพร่อง USB บนโทรศัพท์",
   "{0}: offline": "{0}: ออฟไลน์",
-  "Find adb.exe": "ค้นหา adb.exe"
+  "Find adb.exe": "ค้นหา adb.exe",
+  "The device must show the check code {0}. If it shows another, click Cancel.": "อุปกรณ์ต้องแสดงรหัสตรวจสอบ {0} หากแสดงรหัสอื่น ให้คลิก ยกเลิก"
 }

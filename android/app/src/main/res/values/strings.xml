@@ -20,6 +20,8 @@
     <string name="failed_muted">This PC is not accepting pairing from this device right now. Try again in a few minutes.</string>
     <string name="failed_identity">This PC\'s identity changed. If MicaStats was reinstalled or this is another PC, forget it and pair again.</string>
     <string name="failed_known">The PC already knows a device with this identity. Remove it in MicaStats Settings, then pair again.</string>
+    <string name="check_code">Check code: %1$s. The notice on the PC must show the same code. If it does not, do not pair.</string>
+    <string name="forget_warning">Only forget it if you are sure MicaStats was reinstalled or this is another PC. Otherwise someone may be pretending to be your PC.</string>
     <string name="try_again">Try again</string>
     <string name="choose_pc">Choose another PC</string>
     <string name="forget_pc">Forget this PC</string>

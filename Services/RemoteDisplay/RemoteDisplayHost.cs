@@ -89,6 +89,12 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
 
     public bool AnyWantsProcesses => _server?.AnyWantsProcesses == true;
 
+    /// <summary>
+    /// The first 8 hex digits of this PC's certificate fingerprint, shown with a pairing code. The
+    /// device shows the same digits; if they differ, something is in the middle.
+    /// </summary>
+    public string? CheckCode { get; private set; }
+
     /// <summary>Brings everything in line with the settings: on, off, new port, USB on or off.</summary>
     public async Task ApplyAsync()
     {
@@ -129,12 +135,15 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
         int port = _config.RemoteDisplayPort;
         try
         {
-            var options = new DisplayServerOptions(_services.Bind, port, _services.Certificate(), Trust.PcId, _services.PcName);
+            var certificate = _services.Certificate();
+            var options = new DisplayServerOptions(_services.Bind, port, certificate, Trust.PcId, _services.PcName);
             var server = new DisplayServer(options, Trust, Pairing, _services.Clock);
             server.Changed += RaiseChanged;
             await server.StartAsync().ConfigureAwait(false);
             _server = server;
             _port = port;
+            string fingerprint = DisplayCertificate.Fingerprint(certificate);
+            CheckCode = fingerprint[..4] + " " + fingerprint[4..8];
         }
         catch (SocketException)
         {
@@ -187,6 +196,7 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
         _mdns = null;
         _probe?.Dispose();
         _probe = null;
+        CheckCode = null;
         if (_server is { } server)
         {
             _server = null;

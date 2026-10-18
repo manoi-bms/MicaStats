@@ -36,9 +36,9 @@ private fun DisplayApp(model: AppViewModel) {
         return
     }
     when (val s = state) {
-        is ConnectionState.WaitingForOwner -> PairScreen(s.target.name, enterCode = false, attemptsLeft = null, wrong = false,
+        is ConnectionState.WaitingForOwner -> PairScreen(s.target.name, s.check, enterCode = false, attemptsLeft = null, wrong = false,
             onCode = {}, onChoosePc = model::choosePc)
-        is ConnectionState.EnterCode -> PairScreen(s.target.name, enterCode = true, attemptsLeft = s.attemptsLeft, wrong = s.wrong,
+        is ConnectionState.EnterCode -> PairScreen(s.target.name, s.check, enterCode = true, attemptsLeft = s.attemptsLeft, wrong = s.wrong,
             onCode = model.connection::submitCode, onChoosePc = model::choosePc)
         is ConnectionState.Failed -> FailedScreen(s.reason, model::retry, model::choosePc, model::forgetCurrent)
         else -> {

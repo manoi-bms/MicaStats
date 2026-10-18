@@ -110,7 +110,7 @@ fun BusyScreen(message: String, onChoosePc: () -> Unit) {
 }
 
 @Composable
-fun PairScreen(pcName: String, enterCode: Boolean, attemptsLeft: Int?, wrong: Boolean, onCode: (String) -> Unit, onChoosePc: () -> Unit) {
+fun PairScreen(pcName: String, check: String, enterCode: Boolean, attemptsLeft: Int?, wrong: Boolean, onCode: (String) -> Unit, onChoosePc: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     Page {
         Text(stringResource(R.string.pair_title), color = Palette.Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
@@ -129,6 +129,7 @@ fun PairScreen(pcName: String, enterCode: Boolean, attemptsLeft: Int?, wrong: Bo
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(onClick = { onCode(code); code = "" }, enabled = code.length == 6) { Text(stringResource(R.string.pair)) }
+            Text(stringResource(R.string.check_code, check), color = Palette.Muted, fontSize = 13.sp)
         }
         OutlinedButton(onClick = onChoosePc) { Text(stringResource(R.string.choose_pc)) }
     }
@@ -151,6 +152,9 @@ fun FailedScreen(reason: FailReason, onRetry: () -> Unit, onChoosePc: () -> Unit
         )
         Button(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
         OutlinedButton(onClick = onChoosePc) { Text(stringResource(R.string.choose_pc)) }
-        if (reason == FailReason.IdentityChanged) OutlinedButton(onClick = onForget) { Text(stringResource(R.string.forget_pc)) }
+        if (reason == FailReason.IdentityChanged) {
+            Text(stringResource(R.string.forget_warning), color = Palette.Amber, fontSize = 13.sp)
+            OutlinedButton(onClick = onForget) { Text(stringResource(R.string.forget_pc)) }
+        }
     }
 }

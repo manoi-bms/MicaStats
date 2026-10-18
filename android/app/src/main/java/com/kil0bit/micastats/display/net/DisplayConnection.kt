@@ -27,8 +27,9 @@ enum class FailReason { IdentityChanged, Declined, Expired, Muted, KnownDevice }
 sealed interface ConnectionState {
     data object Idle : ConnectionState
     data class Connecting(val target: PcTarget) : ConnectionState
-    data class WaitingForOwner(val target: PcTarget) : ConnectionState
-    data class EnterCode(val target: PcTarget, val attemptsLeft: Int? = null, val wrong: Boolean = false) : ConnectionState
+    /** [check] is the check code of the PC certificate; the notice on the PC shows the same one. */
+    data class WaitingForOwner(val target: PcTarget, val check: String) : ConnectionState
+    data class EnterCode(val target: PcTarget, val check: String, val attemptsLeft: Int? = null, val wrong: Boolean = false) : ConnectionState
     data class Live(val target: PcTarget, val pcName: String) : ConnectionState
     data class Reconnecting(val target: PcTarget) : ConnectionState
     data class Failed(val target: PcTarget, val reason: FailReason) : ConnectionState
@@ -132,13 +133,14 @@ class DisplayConnection(
         if (known == null && saved != null) throw Fatal(FailReason.IdentityChanged)
         opened.send(Protocol.hello(store.deviceId(), deviceName, known?.token, wantsProcesses))
         var token = known?.token
+        val check = opened.fingerprint.take(4) + " " + opened.fingerprint.drop(4).take(4)
         while (true) {
             val line = runInterruptible { opened.readLine() } ?: throw IOException("Closed by the PC")
             when (val message = Protocol.decode(line)) {
                 is Incoming.Pairing -> _state.value = when (message.state) {
-                    "waiting" -> ConnectionState.WaitingForOwner(target)
-                    "enter-code" -> ConnectionState.EnterCode(target)
-                    "wrong-code" -> ConnectionState.EnterCode(target, message.attemptsLeft, wrong = true)
+                    "waiting" -> ConnectionState.WaitingForOwner(target, check)
+                    "enter-code" -> ConnectionState.EnterCode(target, check)
+                    "wrong-code" -> ConnectionState.EnterCode(target, check, message.attemptsLeft, wrong = true)
                     "declined" -> throw Fatal(FailReason.Declined)
                     "expired" -> throw Fatal(FailReason.Expired)
                     "muted" -> throw Fatal(FailReason.Muted)

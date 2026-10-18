@@ -1,0 +1,140 @@
+using System;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Kil0bitSystemMonitor.Models;
+using Kil0bitSystemMonitor.Services.RemoteDisplay;
+using Xunit;
+
+namespace Kil0bitSystemMonitor.Tests;
+
+public sealed class RemoteDisplayPairingTests
+{
+    private readonly TestClock _clock = new(DateTimeOffset.Parse("2026-10-18T09:00:00Z"));
+
+    [Fact]
+    public void defaults_keep_the_feature_off()
+    {
+        AppConfig config = JsonSerializer.Deserialize<AppConfig>("{}")!;
+
+        Assert.False(config.RemoteDisplayEnabled);
+        Assert.Equal(47615, config.RemoteDisplayPort);
+        Assert.True(config.RemoteDisplayAdbEnabled);
+        Assert.Empty(config.RemoteDisplayAdbPath);
+        Assert.Empty(config.RemoteDisplayDevices);
+    }
+
+    [Theory]
+    [InlineData(80, 1024)]
+    [InlineData(70000, 65535)]
+    [InlineData(50000, 50000)]
+    public void port_is_clamped(int input, int expected) =>
+        Assert.Equal(expected, new AppConfig { RemoteDisplayPort = input }.RemoteDisplayPort);
+
+    [Fact]
+    public void pc_id_is_created_once_and_kept()
+    {
+        var config = new AppConfig();
+        var trust = new DisplayTrust(config, _clock);
+
+        string id = trust.PcId;
+
+        Assert.Equal(32, id.Length);
+        Assert.Equal(id, new DisplayTrust(config, _clock).PcId);
+    }
+
+    [Fact]
+    public void token_is_stored_only_as_a_hash()
+    {
+        var config = new AppConfig();
+        var trust = new DisplayTrust(config, _clock);
+
+        string token = trust.Trust("phone-1", "OPPO A31");
+
+        var device = Assert.Single(config.RemoteDisplayDevices);
+        Assert.Equal("OPPO A31", device.Name);
+        Assert.DoesNotContain(token, JsonSerializer.Serialize(config));
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token))), device.TokenHash);
+        Assert.True(trust.IsTrusted("phone-1", token));
+    }
+
+    [Fact]
+    public void wrong_token_and_removed_device_are_not_trusted()
+    {
+        var trust = new DisplayTrust(new AppConfig(), _clock);
+        string token = trust.Trust("phone-1", "OPPO A31");
+        string? removed = null;
+        trust.Removed += id => removed = id;
+
+        Assert.False(trust.IsTrusted("phone-1", token + "x"));
+        Assert.False(trust.IsTrusted("phone-2", token));
+        trust.Remove("phone-1");
+
+        Assert.False(trust.IsTrusted("phone-1", token));
+        Assert.Equal("phone-1", removed);
+    }
+
+    [Fact]
+    public void one_notice_per_device_per_ten_minutes()
+    {
+        var pairing = new DisplayPairing(_clock);
+        int notices = 0;
+        pairing.Requested += _ => notices++;
+
+        Assert.NotNull(pairing.Request("phone-1", "OPPO A31"));
+        Assert.Null(pairing.Request("phone-1", "OPPO A31"));       // already asking
+        _clock.Advance(TimeSpan.FromMinutes(2.5));                   // left unanswered: muted
+        Assert.Null(pairing.Request("phone-1", "OPPO A31"));
+        _clock.Advance(TimeSpan.FromMinutes(9));
+        Assert.Null(pairing.Request("phone-1", "OPPO A31"));
+        _clock.Advance(TimeSpan.FromMinutes(1.5));
+        Assert.NotNull(pairing.Request("phone-1", "OPPO A31"));
+        pairing.Decline("phone-1");
+        Assert.Null(pairing.Request("phone-1", "OPPO A31"));
+
+        Assert.Equal(2, notices);
+    }
+
+    [Fact]
+    public void five_wrong_codes_end_the_session()
+    {
+        var pairing = new DisplayPairing(_clock);
+        pairing.Request("phone-1", "OPPO A31");
+        Assert.True(pairing.Accept("phone-1"));
+        string code = pairing.CurrentCode!;
+        string wrong = code == "000000" ? "111111" : "000000";
+
+        for (int i = 4; i >= 1; i--)
+            Assert.Equal((PairResult.Wrong, i), (pairing.TryCode("phone-1", wrong), pairing.AttemptsLeft("phone-1")));
+        Assert.Equal(PairResult.Expired, pairing.TryCode("phone-1", wrong));
+        Assert.Equal(PairResult.NoSession, pairing.TryCode("phone-1", code));
+    }
+
+    [Fact]
+    public void code_expires_after_two_minutes()
+    {
+        var pairing = new DisplayPairing(_clock);
+        pairing.Request("phone-1", "OPPO A31");
+        pairing.Accept("phone-1");
+        string code = pairing.CurrentCode!;
+        _clock.Advance(TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(PairResult.Expired, pairing.TryCode("phone-1", code));
+    }
+
+    [Fact]
+    public void accepted_code_pairs_once()
+    {
+        var pairing = new DisplayPairing(_clock);
+        pairing.Request("phone-1", "OPPO A31");
+        pairing.Accept("phone-1");
+        string code = pairing.CurrentCode!;
+
+        Assert.Matches("^[0-9]{6}$", code);
+        Assert.Equal(PairResult.Wrong, pairing.TryCode("phone-2", code));
+        Assert.Equal(PairResult.Paired, pairing.TryCode("phone-1", code));
+        Assert.Equal(PairResult.NoSession, pairing.TryCode("phone-1", code));
+        Assert.Null(pairing.CurrentCode);
+    }
+}

@@ -162,6 +162,9 @@ namespace Kil0bitSystemMonitor.Models
         public bool HasBattery => BatteryPercent >= 0;
     }
 
+    /// <summary>A paired display device. Only a hash of its token is kept.</summary>
+    public sealed record RemoteDisplayDevice(string Id, string Name, string TokenHash, DateTime PairedAt, DateTime LastSeen);
+
     public class AppConfig : System.ComponentModel.INotifyPropertyChanged
     {
         /// <summary>
@@ -762,6 +765,25 @@ namespace Kil0bitSystemMonitor.Models
         // The companion lives in robot memory; after a robot restart, reconnecting loads it again (RAM only, no flash).
         private bool _stackChanAutoStartCompanion = true;
         public bool StackChanAutoStartCompanion { get => _stackChanAutoStartCompanion; set => Set(ref _stackChanAutoStartCompanion, value); }
+
+        // Phone & tablet display: off by default, so nothing listens until the owner turns it on.
+        private bool _remoteDisplayEnabled;
+        private int _remoteDisplayPort = 47615;
+        private bool _remoteDisplayAdbEnabled = true;
+        private string _remoteDisplayAdbPath = "";
+        private string _remoteDisplayPcId = "";
+        private System.Collections.Generic.List<RemoteDisplayDevice> _remoteDisplayDevices = new();
+        public bool RemoteDisplayEnabled { get => _remoteDisplayEnabled; set => Set(ref _remoteDisplayEnabled, value); }
+        public int RemoteDisplayPort { get => _remoteDisplayPort; set => Set(ref _remoteDisplayPort, Math.Clamp(value, 1024, 65535)); }
+        public bool RemoteDisplayAdbEnabled { get => _remoteDisplayAdbEnabled; set => Set(ref _remoteDisplayAdbEnabled, value); }
+        public string RemoteDisplayAdbPath { get => _remoteDisplayAdbPath; set => Set(ref _remoteDisplayAdbPath, (value ?? "").Trim()); }
+        public string RemoteDisplayPcId { get => _remoteDisplayPcId; set => Set(ref _remoteDisplayPcId, value ?? ""); }
+        /// <summary>Paired phones and tablets; replaced as a whole on change so the config saves.</summary>
+        public System.Collections.Generic.List<RemoteDisplayDevice> RemoteDisplayDevices
+        {
+            get => _remoteDisplayDevices;
+            set => Set(ref _remoteDisplayDevices, value ?? new());
+        }
         public string StackChanDeviceAddress { get => _stackChanDeviceAddress; set => Set(ref _stackChanDeviceAddress, (value ?? "").Trim()); }
         public string StackChanDeviceName { get => _stackChanDeviceName; set => Set(ref _stackChanDeviceName, (value ?? "").Trim()); }
         public bool StackChanReactToLoad { get => _stackChanReactToLoad; set => Set(ref _stackChanReactToLoad, value); }

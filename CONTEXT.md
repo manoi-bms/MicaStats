@@ -33,6 +33,16 @@ saved robot files and servo calibration.
 A companion preference that dims its lights and prevents new head movements. A movement
 already accepted by the robot may still finish.
 
+**Display device**:
+An Android phone or tablet running MicaStats Display that shows this PC's live status full screen.
+It only watches: nothing on the PC can be changed from it.
+_Avoid_: Remote, client, controller
+
+**Pairing code**:
+The 6-digit code MicaStats shows after the owner clicks Pair for a waiting display device. Typed once
+on the device, it makes the device trusted until it is removed in Settings.
+_Avoid_: PIN, password
+
 **Turzx display**:
 An optional USB-C IPS secondary screen (such as the 3.5-inch `USB35INCHIPSV2` panel) that renders
 live system telemetry, thermal gauges, storage/network activity, or a desk clock over USB serial.

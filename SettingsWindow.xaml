@@ -79,6 +79,11 @@
                         <ui:FontIcon Glyph="&#xE7F8;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="{loc:Text 'Phone &amp; tablet display'}" Tag="RemoteDisplay">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon Glyph="&#xE8EA;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="{loc:Text 'Turzx Display'}" Tag="Turzx">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon Glyph="&#xE7F4;" />
@@ -1487,6 +1492,11 @@
                     <!-- StackChan companion -->
                     <StackPanel x:Name="StackChanSection" Visibility="Collapsed">
                         <companion:StackChanPanel x:Name="StackChanPanel"/>
+                    </StackPanel>
+
+                    <!-- Phone & tablet display -->
+                    <StackPanel x:Name="RemoteDisplaySection" Visibility="Collapsed">
+                        <companion:RemoteDisplayPanel x:Name="RemoteDisplayPanel"/>
                     </StackPanel>
 
                     <!-- Turzx USB Display -->

@@ -322,6 +322,7 @@ namespace Kil0bitSystemMonitor
 
             StartDiagnostics(config);
             StartStackChan(config);
+            StartRemoteDisplay(config);
             StartTurzx(config);
 
             // The 7-day history now, and the assistant and the MCP servers as they are added (App.Ai.cs).
@@ -928,6 +929,7 @@ namespace Kil0bitSystemMonitor
                 // recorder may hold a sampler lease for its once-a-minute top process.
                 StopAi();
                 StopStackChan();
+                StopRemoteDisplay();
                 StopTurzx();
                 // The watchdog owns nothing else here — its scans are a static kernel snapshot,
                 // not a lease on m_history or SharedProcessSampler — so stopping it first just

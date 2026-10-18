@@ -1,0 +1,124 @@
+<UserControl x:Class="Kil0bitSystemMonitor.Companion.RemoteDisplayPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.modernwpf.com/2019"
+    xmlns:loc="clr-namespace:Kil0bitSystemMonitor.Services.Localization"
+    xmlns:helpers="clr-namespace:Kil0bitSystemMonitor.Helpers"
+    MinWidth="360">
+    <UserControl.Resources>
+        <Style x:Key="CardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlElevationBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="20,18"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="HintStyle" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.65"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Text="{loc:Text 'Phone &amp; tablet display'}" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,8"/>
+        <TextBlock Text="{loc:Text 'Show this PC as a full-screen live dashboard on an Android phone or tablet, over Wi-Fi, Ethernet or the USB cable. Install the MicaStats Display app on the device, then pair it once.'}"
+                   Opacity="0.68" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
+
+        <!-- On/off and status -->
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="21" Background="#263FD2E4" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <ui:FontIcon Glyph="&#xE8EA;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                        <TextBlock Text="{loc:Text 'Share live status with paired devices'}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{loc:Text 'Off by default. Only paired devices can watch, and they can only watch: nothing on this PC can be changed from them.'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <ui:ToggleSwitch x:Name="EnabledToggle" Grid.Column="2" Toggled="OnEnabledToggled"
+                                     AutomationProperties.Name="{loc:Text 'Share live status with paired devices'}"/>
+                </Grid>
+                <TextBlock x:Name="StatusText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,14,0,4"/>
+                <TextBlock x:Name="AddressText" Style="{StaticResource HintStyle}"/>
+                <TextBlock Text="{loc:Text 'When Windows asks about the firewall, allow both Private and Public networks if you also use it at the office.'}"
+                           Style="{StaticResource HintStyle}" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Pairing and trusted devices -->
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <TextBlock Text="{loc:Text 'Paired devices'}" FontSize="16" FontWeight="SemiBold"/>
+                <TextBlock Text="{loc:Text 'To pair: open MicaStats Display on the device and choose this PC. A notice appears here; click Pair and type the code on the device.'}"
+                           Style="{StaticResource HintStyle}" Margin="0,3,0,10"/>
+                <WrapPanel>
+                    <Button x:Name="PairButton" Content="{loc:Text 'Pair the waiting device'}" helpers:ButtonIcon.Glyph="&#xE8FA;"
+                            Click="OnPair" Padding="14,7" Margin="0,0,12,8" IsEnabled="False"/>
+                    <TextBlock x:Name="PairText" Style="{StaticResource HintStyle}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                </WrapPanel>
+                <TextBlock x:Name="NoDevicesText" Text="{loc:Text 'No devices are paired yet.'}" Style="{StaticResource HintStyle}" Margin="0,4,0,0"/>
+                <ItemsControl x:Name="DevicesList" Margin="0,4,0,0"
+                              AutomationProperties.Name="{loc:Text 'Paired devices'}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,4,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Detail}" Opacity="0.65" FontSize="12"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="{loc:Text 'Remove'}" Tag="{Binding Id}" Click="OnRemove" Padding="12,5"
+                                        VerticalAlignment="Center" AutomationProperties.Name="{loc:Text 'Remove device'}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- USB -->
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="{loc:Text 'Connect over USB'}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{loc:Text 'Uses adb from the Android SDK platform-tools. On the device, turn on Developer options > USB debugging and allow this PC when asked. The link is set up again after every replug.'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <ui:ToggleSwitch x:Name="AdbToggle" Grid.Column="1" Toggled="OnAdbToggled"
+                                     AutomationProperties.Name="{loc:Text 'Connect over USB'}"/>
+                </Grid>
+                <TextBlock x:Name="AdbStatusText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,4"/>
+                <TextBlock x:Name="UsbPhonesText" Style="{StaticResource HintStyle}"/>
+                <TextBlock Text="{loc:Text 'adb location (optional)'}" FontWeight="SemiBold" FontSize="12" Margin="0,12,0,5"/>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBox x:Name="AdbPathBox" Padding="10,7" LostFocus="OnAdbPathChanged"
+                             AutomationProperties.Name="{loc:Text 'adb location (optional)'}"/>
+                    <Button Grid.Column="1" Content="{loc:Text 'Browse…'}" Click="OnBrowseAdb" Padding="12,7" Margin="8,0,0,0"/>
+                </Grid>
+                <TextBlock Margin="0,8,0,0" FontSize="12.5">
+                    <Hyperlink x:Name="PlatformToolsLink" NavigateUri="https://developer.android.com/tools/releases/platform-tools" RequestNavigate="OnOpenLink">
+                        <Run Text="{loc:Text 'Get Android SDK platform-tools'}"/>
+                    </Hyperlink>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <!-- Port -->
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <TextBlock Text="{loc:Text 'Network port'}" FontSize="16" FontWeight="SemiBold"/>
+                <TextBlock Text="{loc:Text 'Devices connect to this TCP port; discovery answers on the next port. Change it only if another program uses it.'}"
+                           Style="{StaticResource HintStyle}" Margin="0,3,0,10"/>
+                <TextBox x:Name="PortBox" Width="120" HorizontalAlignment="Left" Padding="10,7" LostFocus="OnPortChanged"
+                         AutomationProperties.Name="{loc:Text 'Network port'}"/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

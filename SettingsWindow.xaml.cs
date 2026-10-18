@@ -53,10 +53,12 @@ namespace Kil0bitSystemMonitor
 
                 this.DataContext = _viewModel;
                 StackChanPanel.Load(App.StackChan, _config.Config, App.StackChanPresence);
+                RemoteDisplayPanel.Load(App.RemoteDisplay, _config.Config);
                 TurzxPanel.Load(App.Turzx, _config.Config);
                 Closed += (_, _) =>
                 {
                     try { StackChanPanel.Detach(); } catch { }
+                    try { RemoteDisplayPanel.Detach(); } catch { }
                     try { TurzxPanel.Detach(); } catch { }
                     try { StartupService.SetStartup(_config.Config.LaunchOnStartup); } catch { }
                 };
@@ -478,6 +480,7 @@ namespace Kil0bitSystemMonitor
                 PadSection.Visibility = Visibility.Collapsed;
                 MeetingSection.Visibility = Visibility.Collapsed;
                 StackChanSection.Visibility = Visibility.Collapsed;
+                RemoteDisplaySection.Visibility = Visibility.Collapsed;
                 TurzxSection.Visibility = Visibility.Collapsed;
                 AiSection.Visibility = Visibility.Collapsed;
 
@@ -491,6 +494,7 @@ namespace Kil0bitSystemMonitor
                     case "MicaPad": PadSection.Visibility = Visibility.Visible; LoadPadSettings(); break;
                     case "Meeting": MeetingSection.Visibility = Visibility.Visible; LoadMeetingSettings(); break;
                     case "StackChan": StackChanSection.Visibility = Visibility.Visible; break;
+                    case "RemoteDisplay": RemoteDisplaySection.Visibility = Visibility.Visible; RemoteDisplayPanel.Refresh(); break;
                     case "Turzx": TurzxSection.Visibility = Visibility.Visible; break;
                     case "AI": AiSection.Visibility = Visibility.Visible; LoadAiSettings(); break;
                     case "Diagnostics": DiagnosticsSection.Visibility = Visibility.Visible; LoadDiagnosticsSettings(); break;
@@ -647,6 +651,7 @@ namespace Kil0bitSystemMonitor
         protected override void OnClosed(EventArgs e)
         {
             StackChanPanel.Detach();
+            RemoteDisplayPanel.Detach();
             TurzxPanel.Detach();
             foreach (var test in _meetingServiceTests) test.Dispose();
             if (_padVaultSubscribed)

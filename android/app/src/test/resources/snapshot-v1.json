@@ -1,0 +1,1 @@
+{"type":"snapshot","t":1,"cpu":{"usage":42},"gpu":{"usage":10,"name":"Radeon"},"ram":{"pct":50,"usedGb":8,"totalGb":16},"net":{"downBps":0,"upBps":0,"adapter":""},"sensors":[],"hot":[]}

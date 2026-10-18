@@ -1,0 +1,225 @@
+package com.kil0bit.micastats.display.net
+
+import com.kil0bit.micastats.display.protocol.Protocol
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.InetAddress
+import java.security.KeyStore
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSocket
+import kotlin.concurrent.thread
+
+class DisplayConnectionTest {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val store = MemoryCredentialStore("dev-1")
+    private val servers = mutableListOf<FakePc>()
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        servers.forEach { it.close() }
+    }
+
+    /** A MicaStats stand-in: real TLS with the test certificate, scripted by each test. */
+    class FakePc(port: Int = 0) : AutoCloseable {
+        private val server: SSLServerSocket
+        val peers = LinkedBlockingQueue<Peer>()
+        private val all = java.util.Collections.synchronizedList(mutableListOf<Peer>())
+        val port: Int get() = server.localPort
+
+        init {
+            val keys = KeyStore.getInstance("PKCS12")
+            javaClass.classLoader!!.getResourceAsStream("test-server.p12")!!.use { keys.load(it, "testpass".toCharArray()) }
+            val factory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+            factory.init(keys, "testpass".toCharArray())
+            val context = SSLContext.getInstance("TLS")
+            context.init(factory.keyManagers, null, null)
+            server = context.serverSocketFactory.createServerSocket(port, 4, InetAddress.getLoopbackAddress()) as SSLServerSocket
+            server.reuseAddress = true
+            thread(isDaemon = true) {
+                while (!server.isClosed) {
+                    val socket = runCatching { server.accept() as SSLSocket }.getOrNull() ?: break
+                    // Like MicaStats, answer the handshake at once, before anything is read.
+                    thread(isDaemon = true) { runCatching { socket.startHandshake() } }
+                    val peer = Peer(socket)
+                    all.add(peer)
+                    peers.add(peer)
+                }
+            }
+        }
+
+        fun next(): Peer = peers.poll(10, TimeUnit.SECONDS) ?: error("no connection")
+
+        override fun close() {
+            server.close()
+            synchronized(all) { all.forEach { it.close() } }
+        }
+    }
+
+    class Peer(private val socket: SSLSocket) : AutoCloseable {
+        private val reader = BufferedReader(InputStreamReader(socket.inputStream, Charsets.UTF_8))
+        private val writer = OutputStreamWriter(socket.outputStream, Charsets.UTF_8)
+
+        fun read(): JsonObject = Json.parseToJsonElement(reader.readLine() ?: error("closed")).jsonObject
+
+        fun send(json: String) {
+            writer.write(json + "\n")
+            writer.flush()
+        }
+
+        fun welcome() {
+            send("""{"type":"welcome","v":1,"pcId":"pc-1","pcName":"Laptop"}""")
+            send("""{"type":"history","samples":[]}""")
+        }
+
+        fun snapshot() = send(javaClass.classLoader!!.getResource("snapshot-v1.json")!!.readText().trim())
+
+        override fun close() = socket.close()
+    }
+
+    private fun pc(port: Int = 0) = FakePc(port).also { servers.add(it) }
+
+    private fun connection(staleAfterMs: Long = 3000) = DisplayConnection(
+        scope, TlsOpener(), store, deviceName = "OPPO A31", wantsProcesses = false,
+        staleAfterMs = staleAfterMs, backoffMs = listOf(100, 200, 400))
+
+    private fun target(port: Int, pcId: String? = null) = PcTarget("Laptop", "127.0.0.1", port, Via.Wifi, pcId)
+
+    @Test
+    fun pairing_flow_reaches_live() = runBlocking<Unit> {
+        val pc = pc()
+        val connection = connection()
+        connection.connect(target(pc.port))
+        val peer = pc.next()
+        val hello = peer.read()
+        assertEquals("hello", hello["type"]!!.jsonPrimitive.content)
+        assertNull(hello["token"])
+
+        peer.send("""{"type":"pairing","state":"waiting"}""")
+        withTimeout(5000) { connection.state.first { it is ConnectionState.WaitingForOwner } }
+        peer.send("""{"type":"pairing","state":"enter-code"}""")
+        withTimeout(5000) { connection.state.first { it is ConnectionState.EnterCode } }
+        connection.submitCode("123456")
+        assertEquals("123456", peer.read()["code"]!!.jsonPrimitive.content)
+        peer.send("""{"type":"paired","token":"secret-token"}""")
+        peer.welcome()
+        peer.snapshot()
+
+        withTimeout(5000) { connection.state.first { it is ConnectionState.Live } }
+        withTimeout(5000) { connection.snapshot.first { it != null } }
+        val saved = store.byPcId("pc-1")
+        assertNotNull(saved)
+        assertEquals("secret-token", saved!!.token)
+        assertEquals(64, saved.fingerprint.length)
+    }
+
+    @Test
+    fun known_pc_gets_the_saved_token() = runBlocking<Unit> {
+        val pc = pc()
+        val first = connection()
+        first.connect(target(pc.port))
+        val peer = pc.next()
+        peer.read()
+        peer.send("""{"type":"pairing","state":"enter-code"}""")
+        withTimeout(5000) { first.state.first { it is ConnectionState.EnterCode } }
+        first.submitCode("000000")
+        peer.read()
+        peer.send("""{"type":"paired","token":"secret-token"}""")
+        peer.welcome()
+        withTimeout(5000) { first.state.first { it is ConnectionState.Live } }
+        first.disconnect()
+
+        val second = connection()
+        second.connect(target(pc.port, pcId = "pc-1"))
+        assertEquals("secret-token", pc.next().read()["token"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun changed_certificate_for_a_known_pc_fails() = runBlocking<Unit> {
+        store.save(SavedPc("pc-1", "Laptop", "AA".repeat(32), "secret-token", "127.0.0.1", 1))
+        val pc = pc()
+        val connection = connection()
+
+        connection.connect(target(pc.port, pcId = "pc-1"))
+
+        val failed = withTimeout(5000) { connection.state.first { it is ConnectionState.Failed } } as ConnectionState.Failed
+        assertEquals(FailReason.IdentityChanged, failed.reason)
+    }
+
+    @Test
+    fun reconnects_with_backoff_after_server_restart() = runBlocking<Unit> {
+        store.save(SavedPc("pc-1", "Laptop", "", "secret-token", "127.0.0.1", 1))
+        var pc = pc()
+        val port = pc.port
+        val connection = connection()
+        connection.connect(target(port))
+        // Unknown fingerprint: the first session pairs; restart afterwards.
+        val peer = pc.next()
+        peer.read()
+        peer.send("""{"type":"pairing","state":"enter-code"}""")
+        withTimeout(5000) { connection.state.first { it is ConnectionState.EnterCode } }
+        connection.submitCode("000000")
+        peer.read()
+        peer.send("""{"type":"paired","token":"t2"}""")
+        peer.welcome()
+        withTimeout(5000) { connection.state.first { it is ConnectionState.Live } }
+
+        pc.close()
+        withTimeout(5000) { connection.state.first { it is ConnectionState.Reconnecting } }
+        pc = pc(port)
+        val again = pc.next()
+        assertEquals("t2", again.read()["token"]!!.jsonPrimitive.content)
+        again.welcome()
+        withTimeout(5000) { connection.state.first { it is ConnectionState.Live } }
+    }
+
+    @Test
+    fun stale_after_no_snapshot_for_a_while() = runBlocking<Unit> {
+        val pc = pc()
+        val connection = connection(staleAfterMs = 300)
+        connection.connect(target(pc.port))
+        val peer = pc.next()
+        peer.read()
+        peer.send("""{"type":"pairing","state":"enter-code"}""")
+        withTimeout(5000) { connection.state.first { it is ConnectionState.EnterCode } }
+        connection.submitCode("000000")
+        peer.read()
+        peer.send("""{"type":"paired","token":"t"}""")
+        peer.welcome()
+        peer.snapshot()
+        withTimeout(5000) { connection.stale.first { !it } }
+
+        assertTrue(withTimeout(5000) { connection.stale.first { it } })
+        peer.snapshot()
+        withTimeout(5000) { connection.stale.first { !it } }
+    }
+
+    @Test
+    fun hello_line_is_what_the_pc_expects() {
+        val json = Json.parseToJsonElement(Protocol.hello("dev-1", "OPPO A31", null, false)).jsonObject
+        assertEquals("dev-1", json["deviceId"]!!.jsonPrimitive.content)
+        assertEquals("OPPO A31", json["deviceName"]!!.jsonPrimitive.content)
+    }
+}

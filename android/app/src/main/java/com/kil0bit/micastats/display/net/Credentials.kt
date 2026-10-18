@@ -1,0 +1,39 @@
+package com.kil0bit.micastats.display.net
+
+/** A PC this device paired with: its pinned certificate and the token it issued. */
+data class SavedPc(
+    val pcId: String,
+    val pcName: String,
+    val fingerprint: String,
+    val token: String,
+    val lastHost: String,
+    val lastPort: Int,
+)
+
+/** Where pairings live. The Android one keeps tokens encrypted with a Keystore key. */
+interface CredentialStore {
+    fun deviceId(): String
+    fun byFingerprint(fingerprint: String): SavedPc?
+    fun byPcId(pcId: String): SavedPc?
+    fun last(): SavedPc?
+    fun save(pc: SavedPc)
+    fun forget(pcId: String)
+}
+
+class MemoryCredentialStore(private val id: String) : CredentialStore {
+    private val pcs = linkedMapOf<String, SavedPc>()
+    private var lastId: String? = null
+
+    override fun deviceId() = id
+    @Synchronized override fun byFingerprint(fingerprint: String) = pcs.values.firstOrNull { it.fingerprint == fingerprint }
+    @Synchronized override fun byPcId(pcId: String) = pcs[pcId]
+    @Synchronized override fun last() = lastId?.let { pcs[it] }
+    @Synchronized override fun save(pc: SavedPc) {
+        pcs[pc.pcId] = pc
+        lastId = pc.pcId
+    }
+    @Synchronized override fun forget(pcId: String) {
+        pcs.remove(pcId)
+        if (lastId == pcId) lastId = null
+    }
+}

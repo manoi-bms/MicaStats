@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -39,6 +40,17 @@ public sealed class RemoteDisplayProtocolTests
         Assert.False(json.TryGetProperty("battery", out _));
         Assert.Equal(42, json.GetProperty("cpu").GetProperty("usage").GetDouble());
         Assert.Equal(16, json.GetProperty("ram").GetProperty("totalGb").GetDouble(), 1);
+    }
+
+    [Fact]
+    public void encoded_snapshot_matches_the_android_fixture()
+    {
+        // The Android app's tests decode this same file, so both sides agree on protocol v1.
+        string fixture = File.ReadAllText(Path.Combine(PadWindowTests.RepoRoot(),
+            "android", "app", "src", "test", "resources", "snapshot-v1.json")).Trim();
+        var snapshot = new DisplaySnapshotBuilder().Build(Metrics(), [], "Radeon", DateTimeOffset.FromUnixTimeMilliseconds(1));
+
+        Assert.Equal(fixture, Encoding.UTF8.GetString(DisplayProtocol.Encode(DisplayProtocol.Snapshot(snapshot))).TrimEnd());
     }
 
     [Fact]

@@ -29,6 +29,12 @@ public sealed class DisplayTrust(AppConfig config, TimeProvider clock)
         }
     }
 
+    /// <summary>The device id belongs to a paired device (whether or not the caller has its token).</summary>
+    public bool Knows(string deviceId)
+    {
+        lock (_gate) return config.RemoteDisplayDevices.Any(d => d.Id == deviceId);
+    }
+
     public bool IsTrusted(string deviceId, string? token)
     {
         if (string.IsNullOrEmpty(token)) return false;

@@ -144,6 +144,20 @@ public sealed class RemoteDisplayServerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task known_device_without_its_token_is_refused()
+    {
+        string token = _trust.Trust("phone-1", "OPPO A31");
+        await using var impostor = await Phone.ConnectAsync(_server.Port);
+        await impostor.HelloAsync("phone-1", "not-the-token");
+
+        var bye = await impostor.ReadAsync();
+        Assert.Equal("bye", bye.GetProperty("type").GetString());
+        Assert.Equal("known-device", bye.GetProperty("reason").GetString());
+        Assert.Null(_pairing.PendingRequest);
+        Assert.True(_trust.IsTrusted("phone-1", token));
+    }
+
+    [Fact]
     public async Task wrong_code_reports_attempts_left()
     {
         await using var phone = await Phone.ConnectAsync(_server.Port);

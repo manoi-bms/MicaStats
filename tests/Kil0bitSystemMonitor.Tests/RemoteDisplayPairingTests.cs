@@ -122,44 +122,93 @@ public sealed class RemoteDisplayPairingTests
     }
 
     [Fact]
-    public void five_wrong_codes_end_the_session()
+    public void five_wrong_codes_end_the_session_and_mute_the_address()
     {
         var pairing = new DisplayPairing(_clock);
-        pairing.Request("phone-1", "OPPO A31");
+        var request = pairing.Request("phone-1", "OPPO A31", "192.168.1.50")!;
         Assert.True(pairing.Accept("phone-1"));
         string code = pairing.CurrentCode!;
         string wrong = code == "000000" ? "111111" : "000000";
 
         for (int i = 4; i >= 1; i--)
-            Assert.Equal((PairResult.Wrong, i), (pairing.TryCode("phone-1", wrong), pairing.AttemptsLeft("phone-1")));
-        Assert.Equal(PairResult.Expired, pairing.TryCode("phone-1", wrong));
-        Assert.Equal(PairResult.NoSession, pairing.TryCode("phone-1", code));
+            Assert.Equal((PairResult.Wrong, i), (pairing.TryCode(request, wrong), pairing.AttemptsLeft(request)));
+        Assert.Equal(PairResult.Expired, pairing.TryCode(request, wrong));
+        Assert.Equal(PairResult.NoSession, pairing.TryCode(request, code));
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.Null(pairing.Request("phone-7", "Other", "192.168.1.50"));
     }
 
     [Fact]
     public void code_expires_after_two_minutes()
     {
         var pairing = new DisplayPairing(_clock);
-        pairing.Request("phone-1", "OPPO A31");
+        var request = pairing.Request("phone-1", "OPPO A31")!;
         pairing.Accept("phone-1");
         string code = pairing.CurrentCode!;
         _clock.Advance(TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(1));
 
-        Assert.Equal(PairResult.Expired, pairing.TryCode("phone-1", code));
+        Assert.Equal(PairResult.Expired, pairing.TryCode(request, code));
     }
 
     [Fact]
     public void accepted_code_pairs_once()
     {
         var pairing = new DisplayPairing(_clock);
-        pairing.Request("phone-1", "OPPO A31");
+        var request = pairing.Request("phone-1", "OPPO A31")!;
         pairing.Accept("phone-1");
         string code = pairing.CurrentCode!;
 
         Assert.Matches("^[0-9]{6}$", code);
-        Assert.Equal(PairResult.Wrong, pairing.TryCode("phone-2", code));
-        Assert.Equal(PairResult.Paired, pairing.TryCode("phone-1", code));
-        Assert.Equal(PairResult.NoSession, pairing.TryCode("phone-1", code));
+        Assert.True(pairing.HasCode(request));
+        Assert.Equal(PairResult.Paired, pairing.TryCode(request, code));
+        Assert.Equal(PairResult.NoSession, pairing.TryCode(request, code));
         Assert.Null(pairing.CurrentCode);
+    }
+
+    [Fact]
+    public void code_works_only_for_the_request_the_owner_approved()
+    {
+        var pairing = new DisplayPairing(_clock);
+        var approved = pairing.Request("phone-1", "OPPO A31", "192.168.1.50")!;
+        pairing.Accept("phone-1");
+        string code = pairing.CurrentCode!;
+        // Another connection claiming the same device id never asked and was never approved.
+        var impostor = approved with { Ticket = "someone-else" };
+
+        Assert.False(pairing.HasCode(impostor));
+        Assert.Equal(PairResult.NoSession, pairing.TryCode(impostor, code));
+        Assert.Equal(DisplayPairing.MaxAttempts, pairing.AttemptsLeft(approved));
+        Assert.Equal(PairResult.Paired, pairing.TryCode(approved, code));
+    }
+
+    [Theory]
+    [InlineData("::ffff:192.168.1.50", "192.168.1.50")]
+    [InlineData("fe80::1:2:3:4", "fe80::9:9:9:9")]
+    public void addresses_that_are_the_same_sender_share_a_mute(string first, string second)
+    {
+        var pairing = new DisplayPairing(_clock);
+        pairing.Request("phone-1", "Phone", first);
+        pairing.Decline("phone-1");
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.Null(pairing.Request("phone-2", "Phone", second));
+    }
+
+    [Fact]
+    public void repeated_unanswered_requests_back_off()
+    {
+        var pairing = new DisplayPairing(_clock);
+        for (int i = 0; i < 3; i++)
+        {
+            _clock.Advance(TimeSpan.FromMinutes(1));
+            Assert.NotNull(pairing.Request("phone-" + i, "Phone", "10.0.0." + i));
+            pairing.Decline("phone-" + i);
+        }
+
+        // Three ended requests: the next notice waits 2 minutes, not 30 seconds.
+        _clock.Advance(TimeSpan.FromSeconds(90));
+        Assert.Null(pairing.Request("phone-9", "Phone", "10.0.0.9"));
+        _clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.NotNull(pairing.Request("phone-9", "Phone", "10.0.0.9"));
     }
 }

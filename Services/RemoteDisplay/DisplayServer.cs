@@ -226,7 +226,16 @@ public sealed class DisplayServer : IAsyncDisposable
                     WantsProcesses = h.TryGetProperty("wants", out var wants) && wants.ValueKind == JsonValueKind.Array &&
                                      wants.EnumerateArray().Any(w => w.ValueKind == JsonValueKind.String && w.GetString() == "processes");
                     Read(h, "token", out var token);
-                    if (!server._trust.IsTrusted(DeviceId, token) && !await PairAsync().ConfigureAwait(false)) return;
+                    if (!server._trust.IsTrusted(DeviceId, token))
+                    {
+                        // A paired device's id without its token is someone else; never pair over it.
+                        if (server._trust.Knows(DeviceId))
+                        {
+                            await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Bye("known-device"))).ConfigureAwait(false);
+                            return;
+                        }
+                        if (!await PairAsync().ConfigureAwait(false)) return;
+                    }
                 }
 
                 lock (server._gate)
@@ -273,17 +282,19 @@ public sealed class DisplayServer : IAsyncDisposable
         {
             var pairing = server._pairing;
             string address = (tcp.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "";
-            if (!pairing.HasCodeFor(DeviceId) && pairing.Request(DeviceId, DeviceName, address) == null)
+            // The request is this connection's own: its code works here and nowhere else.
+            var request = pairing.Request(DeviceId, DeviceName, address);
+            if (request == null)
             {
                 await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Pairing("muted"))).ConfigureAwait(false);
                 return false;
             }
             await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Pairing("waiting"))).ConfigureAwait(false);
             var deadline = server._clock.GetUtcNow() + DisplayPairing.RequestLifetime + TimeSpan.FromSeconds(5);
-            while (!pairing.HasCodeFor(DeviceId))
+            while (!pairing.HasCode(request))
             {
                 // Re-check the code: the owner may click Pair between the two checks.
-                if ((!pairing.IsWaiting(DeviceId) && !pairing.HasCodeFor(DeviceId)) || server._clock.GetUtcNow() > deadline)
+                if ((!pairing.IsWaiting(request) && !pairing.HasCode(request)) || server._clock.GetUtcNow() > deadline)
                 {
                     await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Pairing("declined"))).ConfigureAwait(false);
                     return false;
@@ -298,14 +309,14 @@ public sealed class DisplayServer : IAsyncDisposable
                 var message = await _reader!.ReadAsync(wait.Token).ConfigureAwait(false);
                 if (message is not { } m) return false;
                 if (Type(m) != "pair" || !Read(m, "code", out var code)) continue;
-                switch (pairing.TryCode(DeviceId, code))
+                switch (pairing.TryCode(request, code))
                 {
                     case PairResult.Paired:
                         string token = server._trust.Trust(DeviceId, DeviceName);
                         await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Paired(token))).ConfigureAwait(false);
                         return true;
                     case PairResult.Wrong:
-                        await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Pairing("wrong-code", pairing.AttemptsLeft(DeviceId)))).ConfigureAwait(false);
+                        await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Pairing("wrong-code", pairing.AttemptsLeft(request)))).ConfigureAwait(false);
                         break;
                     default:
                         await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Pairing("expired"))).ConfigureAwait(false);

@@ -122,7 +122,7 @@ public sealed class RemoteDisplayPairingTests
     }
 
     [Fact]
-    public void a_withdrawn_request_neither_mutes_nor_delays_the_next()
+    public void a_withdrawn_request_counts_toward_back_off_but_does_not_mute()
     {
         var pairing = new DisplayPairing(_clock);
         var request = pairing.Request("phone-1", "Phone", "192.168.1.50")!;
@@ -130,7 +130,25 @@ public sealed class RemoteDisplayPairingTests
         pairing.Withdraw(request);
 
         Assert.Null(pairing.PendingRequest);
+        // Leaving and coming straight back must not be a way to pop notices faster.
+        Assert.Null(pairing.Request("phone-1", "Phone", "192.168.1.50"));
+        _clock.Advance(TimeSpan.FromSeconds(31));
         Assert.NotNull(pairing.Request("phone-1", "Phone", "192.168.1.50"));
+    }
+
+    [Fact]
+    public void leaving_after_wrong_codes_mutes_like_failing()
+    {
+        var pairing = new DisplayPairing(_clock);
+        var request = pairing.Request("phone-1", "Phone", "192.168.1.50")!;
+        pairing.Accept("phone-1");
+        string wrong = pairing.CurrentCode == "000000" ? "111111" : "000000";
+        pairing.TryCode(request, wrong);
+
+        pairing.Withdraw(request);
+        _clock.Advance(TimeSpan.FromMinutes(2));
+
+        Assert.Null(pairing.Request("phone-2", "Other", "192.168.1.50"));
     }
 
     [Fact]

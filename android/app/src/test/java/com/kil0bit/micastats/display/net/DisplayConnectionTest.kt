@@ -44,7 +44,7 @@ class DisplayConnectionTest {
     }
 
     /** A MicaStats stand-in: real TLS with the test certificate, scripted by each test. */
-    class FakePc(port: Int = 0, private val handshakeDelayMs: Long = 0) : AutoCloseable {
+    class FakePc(port: Int = 0, private val handshakeDelayMs: Long = 0, keystore: String = "test-server.p12") : AutoCloseable {
         private val server: SSLServerSocket
         val peers = LinkedBlockingQueue<Peer>()
         private val all = java.util.Collections.synchronizedList(mutableListOf<Peer>())
@@ -52,7 +52,7 @@ class DisplayConnectionTest {
 
         init {
             val keys = KeyStore.getInstance("PKCS12")
-            javaClass.classLoader!!.getResourceAsStream("test-server.p12")!!.use { keys.load(it, "testpass".toCharArray()) }
+            javaClass.classLoader!!.getResourceAsStream(keystore)!!.use { keys.load(it, "testpass".toCharArray()) }
             val factory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
             factory.init(keys, "testpass".toCharArray())
             val context = SSLContext.getInstance("TLS")
@@ -348,6 +348,28 @@ class DisplayConnectionTest {
 
         assertNull(connection.snapshot.value)
         assertTrue(connection.history.value.isEmpty())
+    }
+
+    @Test
+    fun a_rediscovered_address_with_another_certificate_falls_back_to_the_saved_one() = runBlocking<Unit> {
+        val pc = pc()
+        val first = connection()
+        val peer = pairLive(pc, first)
+        peer.welcome()
+        withTimeout(5000) { first.state.first { it is ConnectionState.Live } }
+        first.disconnect()
+        val saved = target(pc.port, pcId = "pc-1")
+        // Someone answers discovery for pc-1 from another address, with another certificate.
+        val impostor = FakePc(keystore = "test-impostor.p12").also { servers.add(it) }
+
+        val connection = connection()
+        connection.connect(saved.copy(port = impostor.port, fallback = saved))
+
+        val back = pc.next()
+        back.read()
+        back.welcome()
+        val live = withTimeout(5000) { connection.state.first { it is ConnectionState.Live } } as ConnectionState.Live
+        assertEquals(pc.port, live.target.port)
     }
 
     @Test

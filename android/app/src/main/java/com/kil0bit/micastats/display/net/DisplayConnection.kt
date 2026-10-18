@@ -22,8 +22,19 @@ import java.io.IOException
 
 enum class Via { Wifi, Usb }
 
-/** Where to connect. [pcId] is known when discovery found the PC, null for a typed address or USB. */
-data class PcTarget(val name: String, val host: String, val port: Int, val via: Via, val pcId: String? = null)
+/**
+ * Where to connect. [pcId] is known when discovery found the PC, null for a typed address or USB.
+ * [fallback] marks an address only suggested by discovery: if the PC there is not the paired one,
+ * the connection goes back to [fallback] instead of failing.
+ */
+data class PcTarget(
+    val name: String,
+    val host: String,
+    val port: Int,
+    val via: Via,
+    val pcId: String? = null,
+    val fallback: PcTarget? = null,
+)
 
 enum class FailReason { IdentityChanged, Declined, Expired, Muted, KnownDevice }
 
@@ -126,13 +137,20 @@ class DisplayConnection(
         if (mine == generation) _state.value = state
     }
 
-    private suspend fun run(target: PcTarget, mine: Int) {
+    private suspend fun run(start: PcTarget, mine: Int) {
+        var target = start
         var failures = 0
         while (scope.isActive && mine == generation) {
             publish(mine, if (failures == 0) ConnectionState.Connecting(target) else ConnectionState.Reconnecting(target))
             try {
                 session(target, mine) { failures = 0 }
             } catch (fatal: Fatal) {
+                val back = target.fallback
+                if (fatal.reason == FailReason.IdentityChanged && back != null) {
+                    // A suggested address answered with someone else: keep trying the saved one.
+                    target = back
+                    continue
+                }
                 publish(mine, ConnectionState.Failed(target, fatal.reason))
                 return
             } catch (e: IOException) {

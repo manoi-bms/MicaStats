@@ -41,6 +41,7 @@ public sealed class RemoteDisplayServerTests : IAsyncLifetime
             WriteTimeout = TimeSpan.FromMilliseconds(500),
             PingInterval = TimeSpan.FromMilliseconds(200),
             MaxPending = 3,
+            MaxPendingPerSender = 3,
         };
         var server = new DisplayServer(tweak?.Invoke(options) ?? options, _trust, _pairing, TimeProvider.System);
         await server.StartAsync();
@@ -216,12 +217,9 @@ public sealed class RemoteDisplayServerTests : IAsyncLifetime
         await first.ReadAsync();
         await first.DisposeAsync();
         for (int i = 0; i < 50 && _pairing.PendingRequest != null; i++) await Task.Delay(50);
+
+        // Withdrawn, not left hanging for two minutes; the pairing tests cover that it is not muted.
         Assert.Null(_pairing.PendingRequest);
-
-        await using var again = await Phone.ConnectAsync(_server.Port);
-        await again.HelloAsync("phone-9");
-
-        Assert.Equal("waiting", (await again.ReadAsync()).GetProperty("state").GetString());
     }
 
     [Fact]
@@ -246,6 +244,33 @@ public sealed class RemoteDisplayServerTests : IAsyncLifetime
             try { read = await extra.GetStream().ReadAsync(buffer, cts.Token); }
             catch (IOException) { read = 0; }
             Assert.Equal(0, read);
+        }
+        finally
+        {
+            foreach (var tcp in silent) tcp.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task a_phone_waiting_for_the_owner_holds_no_handshake_slot()
+    {
+        await using var waiting = await Phone.ConnectAsync(_server.Port);
+        await waiting.HelloAsync("phone-9");
+        await waiting.ReadAsync();
+        var silent = new List<TcpClient>();
+        try
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var tcp = new TcpClient();
+                await tcp.ConnectAsync(IPAddress.Loopback, _server.Port);
+                silent.Add(tcp);
+            }
+            await Task.Delay(200);
+            await using var trusted = await Phone.ConnectAsync(_server.Port);
+            await trusted.HelloAsync("phone-1", _trust.Trust("phone-1", "Phone"));
+
+            Assert.Equal("welcome", (await trusted.ReadAsync()).GetProperty("type").GetString());
         }
         finally
         {

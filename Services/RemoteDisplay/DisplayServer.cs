@@ -25,6 +25,9 @@ public sealed record DisplayServerOptions(IPAddress Bind, int Port, X509Certific
 
     /// <summary>Connections still in their handshake; more are closed at once.</summary>
     public int MaxPending { get; init; } = 16;
+
+    /// <summary>Handshakes from one sender (an IPv4 address or IPv6 /64), so one cannot fill them all.</summary>
+    public int MaxPendingPerSender { get; init; } = 4;
 }
 
 /// <summary>
@@ -151,11 +154,15 @@ public sealed class DisplayServer : IAsyncDisposable
             try { tcp = await _listener!.AcceptTcpClientAsync(_stop.Token).ConfigureAwait(false); }
             catch (Exception) when (_stop.IsCancellationRequested) { return; }
             catch (SocketException) { continue; }
-            var client = new Client(this, tcp);
+            string sender = DisplayPairing.Sender((tcp.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "");
+            var client = new Client(this, tcp, sender);
             lock (_gate)
             {
-                // A flood of half-open handshakes must not cost MicaStats: refuse beyond the cap.
-                if (_clients.Count(c => !c.Live) >= _options.MaxPending)
+                // A flood of half-open handshakes must not cost MicaStats or lock out real phones:
+                // refuse beyond the cap overall and per sender. Phones waiting on the owner do not count.
+                var handshaking = _clients.Where(c => c.Handshaking).ToArray();
+                if (handshaking.Length >= _options.MaxPending ||
+                    handshaking.Count(c => c.Sender == sender) >= _options.MaxPendingPerSender)
                 {
                     tcp.Dispose();
                     continue;
@@ -178,8 +185,13 @@ public sealed class DisplayServer : IAsyncDisposable
     }
 
     /// <summary>One connected phone: handshake, pairing, then a writer that sends only the newest data.</summary>
-    private sealed class Client(DisplayServer server, TcpClient tcp)
+    private sealed class Client(DisplayServer server, TcpClient tcp, string sender)
     {
+        public string Sender { get; } = sender;
+
+        /// <summary>Still in TLS or before its hello was understood.</summary>
+        public bool Handshaking { get; private set; } = true;
+
         private readonly CancellationTokenSource _closed = CancellationTokenSource.CreateLinkedTokenSource(server._stop.Token);
         private readonly SemaphoreSlim _signal = new(0, 1);
         private readonly SemaphoreSlim _writeLock = new(1, 1);
@@ -242,6 +254,7 @@ public sealed class DisplayServer : IAsyncDisposable
                     WantsProcesses = h.TryGetProperty("wants", out var wants) && wants.ValueKind == JsonValueKind.Array &&
                                      wants.EnumerateArray().Any(w => w.ValueKind == JsonValueKind.String && w.GetString() == "processes");
                     Read(h, "token", out var token);
+                    Handshaking = false;
                     if (!server._trust.IsTrusted(DeviceId, token))
                     {
                         // A paired device's id without its token is someone else; never pair over it.

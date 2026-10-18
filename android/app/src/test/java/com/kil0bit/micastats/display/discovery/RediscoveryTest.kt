@@ -13,7 +13,7 @@ class RediscoveryTest {
     fun the_same_pc_at_a_new_address_is_followed() {
         val moved = saved.copy(host = "192.168.1.77")
 
-        assertEquals(moved, Rediscovery.newAddress(saved, listOf(moved)))
+        assertEquals(moved.copy(fallback = saved), Rediscovery.newAddress(saved, listOf(moved)))
     }
 
     @Test

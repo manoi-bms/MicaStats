@@ -116,16 +116,30 @@ public sealed class DisplayPairing(TimeProvider clock)
     }
 
     /// <summary>
-    /// The phone that asked has gone (closed the app, lost Wi-Fi): end its request or code without
-    /// muting it, so it can simply ask again. Does nothing once the request already ended.
+    /// The phone that asked has gone (closed the app, lost Wi-Fi): end its request or code at once
+    /// instead of leaving it open for two minutes. It still counts toward the notice back-off, so
+    /// leaving is never a quicker way to ask again, and leaving after a wrong code mutes like failing.
+    /// Does nothing once the request already ended.
     /// </summary>
     public void Withdraw(PairingRequest request)
     {
         bool changed = false;
         lock (_gate)
         {
-            if (_request == request) { _request = null; changed = true; }
-            if (_session?.Request == request) { _session = null; changed = true; }
+            var now = clock.GetUtcNow();
+            if (_request == request)
+            {
+                _request = null;
+                End(request, now, null);
+                changed = true;
+            }
+            if (_session?.Request == request)
+            {
+                bool guessed = _session.AttemptsLeft < MaxAttempts;
+                _session = null;
+                End(request, now, guessed ? now + MuteFor : null);
+                changed = true;
+            }
         }
         if (changed) Changed?.Invoke();
     }

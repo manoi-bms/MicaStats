@@ -12,7 +12,7 @@ object Rediscovery {
         val id = saved.pcId ?: return null
         val match = found.firstOrNull { it.pcId == id } ?: return null
         if (match.host == saved.host && match.port == saved.port) return null
-        return saved.copy(host = match.host, port = match.port)
+        return saved.copy(host = match.host, port = match.port, fallback = saved)
     }
 }
 

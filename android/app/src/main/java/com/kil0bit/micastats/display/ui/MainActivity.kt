@@ -3,9 +3,17 @@ package com.kil0bit.micastats.display.ui
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kil0bit.micastats.display.R
@@ -15,8 +23,17 @@ class MainActivity : ComponentActivity() {
     private val model: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Draw behind the hidden bars and the camera cutout, so no black strip is left where they
+        // were; the content itself stays inside the safe area.
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { DisplayTheme { DisplayApp(model) } }
+        setContent {
+            DisplayTheme {
+                Box(Modifier.fillMaxSize().background(Palette.Screen).windowInsetsPadding(WindowInsets.safeDrawing)) {
+                    DisplayApp(model)
+                }
+            }
+        }
     }
 }
 
@@ -30,6 +47,8 @@ private fun DisplayApp(model: AppViewModel) {
     val stale by model.connection.stale.collectAsStateWithLifecycle()
     val alert by model.alert.collectAsStateWithLifecycle()
     val found by model.discovery.found.collectAsStateWithLifecycle()
+    val open by model.open.collectAsStateWithLifecycle()
+    val longHistory by model.longHistory.collectAsStateWithLifecycle()
 
     if (picking) {
         PickerScreen(found, model::connect, model::connectUsb, model::connectTyped)
@@ -51,8 +70,13 @@ private fun DisplayApp(model: AppViewModel) {
             // Once there is data, the dashboard stays up while reconnecting; the header shows it.
             if (snapshot != null && target != null) {
                 val name = (s as? ConnectionState.Live)?.pcName ?: target.name
-                DashboardScreen(name, target.via, stale, DashboardModel.tiles(snapshot, history, model.tablet, processes),
-                    alert, model.tablet, model::choosePc, model::forgetCurrent)
+                val chart = open
+                if (chart != null) {
+                    ChartScreen(chart, longHistory, processes) { model.openChart(null) }
+                } else {
+                    DashboardScreen(name, target.via, stale, DashboardModel.tiles(snapshot, history, model.tablet, processes),
+                        alert, model.tablet, model::choosePc, model::forgetCurrent, model::openChart)
+                }
             } else {
                 BusyScreen(stringResource(R.string.connecting, target?.name ?: ""), model::choosePc)
             }

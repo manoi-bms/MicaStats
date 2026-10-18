@@ -1,8 +1,10 @@
 package com.kil0bit.micastats.display.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,15 +12,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,84 +37,190 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kil0bit.micastats.display.R
 import com.kil0bit.micastats.display.net.FailReason
 import com.kil0bit.micastats.display.net.PcTarget
 
+private val CardShape = RoundedCornerShape(16.dp)
+
 @Composable
 private fun Page(content: @Composable () -> Unit) {
-    Column(
+    Box(
         Modifier
             .fillMaxSize()
-            .background(Palette.Background)
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .background(Palette.Screen),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.app_name), color = Palette.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Column(
+            Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Palette.Brand),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Glyphs.Computer, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(stringResource(R.string.app_name), color = Palette.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.tagline), color = Palette.Faint, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(4.dp))
             content()
         }
     }
 }
 
 @Composable
-private fun Card(title: String, detail: String, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Palette.Tile)
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-    ) {
-        Text(title, color = Palette.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Text(detail, color = Palette.Muted, fontSize = 13.sp)
+private fun Heading(text: String, sub: String? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(text, color = Palette.Ink, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+        if (sub != null) Text(sub, color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp)
     }
 }
+
+/** One choice in a list: an icon, two lines and a chevron. */
+@Composable
+private fun ChoiceRow(icon: ImageVector, tint: Color, title: String, detail: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(Palette.Tile)
+            .border(1.dp, Palette.Outline, CardShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(tint.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Palette.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = Palette.Muted, fontSize = 13.sp)
+        }
+        Icon(Glyphs.Chevron, null, tint = Palette.Faint, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun SmallSpinner() = CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Palette.Accent)
+
+@Composable
+private fun SectionLabel(text: String) =
+    Text(text.uppercase(), color = Palette.Faint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
+        modifier = Modifier.padding(top = 6.dp))
 
 @Composable
 fun PickerScreen(found: List<PcTarget>, onPick: (PcTarget) -> Unit, onUsb: () -> Unit, onTyped: (String) -> Boolean) {
     var address by rememberSaveable { mutableStateOf("") }
     var bad by rememberSaveable { mutableStateOf(false) }
     Page {
-        Text(stringResource(R.string.pick_title), color = Palette.Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.padding(end = 10.dp).height(16.dp), strokeWidth = 2.dp, color = Palette.Accent)
-            Text(stringResource(R.string.searching), color = Palette.Muted, fontSize = 13.sp)
+        Heading(stringResource(R.string.pick_title), stringResource(R.string.pick_subtitle))
+        Row(
+            Modifier.clip(RoundedCornerShape(50)).background(Palette.TileHigh).padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SmallSpinner()
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.searching), color = Palette.Muted, fontSize = 12.sp)
         }
+        SectionLabel(stringResource(R.string.on_this_network))
         if (found.isEmpty()) Text(stringResource(R.string.no_pcs), color = Palette.Muted, fontSize = 13.sp)
-        found.forEach { pc -> Card(pc.name, "${pc.host}:${pc.port}") { onPick(pc) } }
-        Card(stringResource(R.string.usb_title), stringResource(R.string.usb_detail), onUsb)
-        Spacer(Modifier.height(4.dp))
-        Text(stringResource(R.string.manual_title), color = Palette.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        found.forEach { pc -> ChoiceRow(Glyphs.Computer, Palette.Accent, pc.name, "${pc.host}:${pc.port}") { onPick(pc) } }
+        SectionLabel(stringResource(R.string.other_ways))
+        ChoiceRow(Glyphs.Usb, Palette.Gpu, stringResource(R.string.usb_title), stringResource(R.string.usb_detail), onUsb)
         OutlinedTextField(
             value = address,
             onValueChange = { address = it; bad = false },
+            label = { Text(stringResource(R.string.manual_title)) },
             placeholder = { Text(stringResource(R.string.manual_hint)) },
+            leadingIcon = { Icon(Glyphs.Link, null, modifier = Modifier.size(18.dp)) },
             singleLine = true,
             isError = bad,
+            shape = CardShape,
+            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Palette.Outline, focusedBorderColor = Palette.Accent),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
         )
-        Button(onClick = { bad = !onTyped(address) }) { Text(stringResource(R.string.connect)) }
+        Button(onClick = { bad = !onTyped(address) }, enabled = address.isNotBlank(), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            Text(stringResource(R.string.connect), fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
 @Composable
 fun BusyScreen(message: String, onChoosePc: () -> Unit) {
     Page {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.padding(end = 12.dp).height(20.dp), strokeWidth = 2.dp, color = Palette.Accent)
-            Text(message, color = Palette.Ink, fontSize = 17.sp)
+        Row(
+            Modifier.fillMaxWidth().clip(CardShape).background(Palette.Tile).border(1.dp, Palette.Outline, CardShape).padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Palette.Accent)
+            Spacer(Modifier.width(14.dp))
+            Text(message, color = Palette.Ink, fontSize = 16.sp)
         }
-        OutlinedButton(onClick = onChoosePc) { Text(stringResource(R.string.choose_pc)) }
+        OutlinedButton(onClick = onChoosePc, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(stringResource(R.string.choose_pc)) }
+    }
+}
+
+/** Six boxes that fill as digits are typed; one hidden text field behind them. */
+@Composable
+private fun CodeBoxes(code: String, onChange: (String) -> Unit) {
+    BasicTextField(
+        value = code,
+        onValueChange = { onChange(it.filter(Char::isDigit).take(6)) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        singleLine = true,
+        decorationBox = {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                repeat(6) { i ->
+                    val filled = i < code.length
+                    val active = i == code.length
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(58.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Palette.Tile)
+                            .border(if (active) 2.dp else 1.dp, if (active) Palette.Accent else Palette.Outline, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(if (filled) code[i].toString() else "", color = Palette.Ink, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun CheckCodeCard(check: String) {
+    Row(
+        Modifier.fillMaxWidth().clip(CardShape).background(Palette.Tile).border(1.dp, Palette.Outline, CardShape).padding(16.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(Glyphs.Shield, null, tint = Palette.Memory, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.check_code_title), color = Palette.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(check, color = Palette.Ink, fontSize = 20.sp, fontFamily = FontFamily.Monospace, letterSpacing = 1.sp)
+            Text(stringResource(R.string.check_code_hint), color = Palette.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+        }
     }
 }
 
@@ -113,48 +228,54 @@ fun BusyScreen(message: String, onChoosePc: () -> Unit) {
 fun PairScreen(pcName: String, check: String, enterCode: Boolean, attemptsLeft: Int?, wrong: Boolean, onCode: (String) -> Unit, onChoosePc: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     Page {
-        Text(stringResource(R.string.pair_title), color = Palette.Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+        Heading(stringResource(R.string.pair_title), stringResource(if (enterCode) R.string.enter_code else R.string.waiting_owner, pcName))
         if (!enterCode) {
-            Text(stringResource(R.string.waiting_owner, pcName), color = Palette.Ink, fontSize = 16.sp)
-            CircularProgressIndicator(color = Palette.Accent)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SmallSpinner()
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(R.string.waiting_short), color = Palette.Muted, fontSize = 13.sp)
+            }
         } else {
-            Text(stringResource(R.string.enter_code, pcName), color = Palette.Ink, fontSize = 16.sp)
+            CodeBoxes(code) { code = it }
             if (wrong) Text(stringResource(R.string.wrong_code, attemptsLeft ?: 0), color = Palette.Amber, fontSize = 14.sp)
-            OutlinedTextField(
-                value = code,
-                onValueChange = { value -> code = value.filter(Char::isDigit).take(6) },
-                singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 32.sp, letterSpacing = 8.sp, textAlign = TextAlign.Center, color = Palette.Ink),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(onClick = { onCode(code); code = "" }, enabled = code.length == 6) { Text(stringResource(R.string.pair)) }
-            Text(stringResource(R.string.check_code, check), color = Palette.Muted, fontSize = 13.sp)
+            Button(
+                onClick = { onCode(code); code = "" }, enabled = code.length == 6,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent),
+            ) { Text(stringResource(R.string.pair), fontWeight = FontWeight.SemiBold) }
         }
-        OutlinedButton(onClick = onChoosePc) { Text(stringResource(R.string.choose_pc)) }
+        CheckCodeCard(check)
+        OutlinedButton(onClick = onChoosePc, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(stringResource(R.string.choose_pc)) }
     }
 }
 
 @Composable
 fun FailedScreen(reason: FailReason, onRetry: () -> Unit, onChoosePc: () -> Unit, onForget: () -> Unit) {
     Page {
-        Text(
-            stringResource(
-                when (reason) {
-                    FailReason.Declined -> R.string.failed_declined
-                    FailReason.Expired -> R.string.failed_expired
-                    FailReason.Muted -> R.string.failed_muted
-                    FailReason.IdentityChanged -> R.string.failed_identity
-                    FailReason.KnownDevice -> R.string.failed_known
-                },
-            ),
-            color = Palette.Ink, fontSize = 17.sp,
-        )
-        Button(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
-        OutlinedButton(onClick = onChoosePc) { Text(stringResource(R.string.choose_pc)) }
+        Row(
+            Modifier.fillMaxWidth().clip(CardShape).background(Palette.AmberBack).border(1.dp, Palette.Amber.copy(alpha = 0.35f), CardShape).padding(16.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(Glyphs.Warning, null, tint = Palette.Amber, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(
+                stringResource(
+                    when (reason) {
+                        FailReason.Declined -> R.string.failed_declined
+                        FailReason.Expired -> R.string.failed_expired
+                        FailReason.Muted -> R.string.failed_muted
+                        FailReason.IdentityChanged -> R.string.failed_identity
+                        FailReason.KnownDevice -> R.string.failed_known
+                    },
+                ),
+                color = Palette.Ink, fontSize = 15.sp, lineHeight = 21.sp,
+            )
+        }
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(stringResource(R.string.try_again), fontWeight = FontWeight.SemiBold) }
+        OutlinedButton(onClick = onChoosePc, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(stringResource(R.string.choose_pc)) }
         if (reason == FailReason.IdentityChanged) {
-            Text(stringResource(R.string.forget_warning), color = Palette.Amber, fontSize = 13.sp)
-            OutlinedButton(onClick = onForget) { Text(stringResource(R.string.forget_pc)) }
+            Text(stringResource(R.string.forget_warning), color = Palette.Amber, fontSize = 13.sp, lineHeight = 18.sp)
+            OutlinedButton(onClick = onForget, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(stringResource(R.string.forget_pc)) }
         }
     }
 }

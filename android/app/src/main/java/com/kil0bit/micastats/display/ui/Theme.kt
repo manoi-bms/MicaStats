@@ -3,17 +3,34 @@ package com.kil0bit.micastats.display.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-/** MicaStats colors: the same dark palette as the desktop app. */
+/** MicaStats colors: the desktop app's dark palette, with one accent per kind of reading. */
 object Palette {
-    val Background = Color(0xFF0F1115)
-    val Tile = Color(0xFF1A1D24)
+    val Background = Color(0xFF0B0D12)
+    val BackgroundTop = Color(0xFF121722)
+    val Tile = Color(0xFF151922)
+    val TileHigh = Color(0xFF1B2030)
+    val Outline = Color(0x14FFFFFF)
     val Accent = Color(0xFF3FD2E4)
     val Amber = Color(0xFFE8A53C)
-    val AlertBack = Color(0xFF3A2410)
-    val Ink = Color(0xFFE8EAF0)
-    val Muted = Color(0xFF8B90A0)
+    val AmberBack = Color(0x26E8A53C)
+    val Ink = Color(0xFFEEF1F7)
+    val Muted = Color(0xFF8E95A8)
+    val Faint = Color(0xFF5B6275)
+
+    val Cpu = Color(0xFF3FD2E4)
+    val Gpu = Color(0xFFA78BFA)
+    val Memory = Color(0xFF34D399)
+    val Network = Color(0xFF60A5FA)
+    val Disk = Color(0xFFFB923C)
+    val Battery = Color(0xFFA3E635)
+    val Processes = Color(0xFFF472B6)
+    val Sensors = Color(0xFFFBBF24)
+
+    val Screen = Brush.verticalGradient(listOf(BackgroundTop, Background))
+    val Brand = Brush.linearGradient(listOf(Color(0xFF3FD2E4), Color(0xFF6366F1)))
 }
 
 @Composable
@@ -26,7 +43,9 @@ fun DisplayTheme(content: @Composable () -> Unit) {
             onBackground = Palette.Ink,
             surface = Palette.Tile,
             onSurface = Palette.Ink,
+            surfaceVariant = Palette.TileHigh,
             onSurfaceVariant = Palette.Muted,
+            outline = Palette.Outline,
             error = Palette.Amber,
         ),
         content = content,

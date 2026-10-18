@@ -65,6 +65,28 @@ class DashboardModelTest {
     }
 
     @Test
+    fun labels_read_cleanly_and_disk_has_a_graph() {
+        val s = snapshot(Battery(100, false, null)).copy(gpu = Gpu(2.0, 49.0, 0.6, "Default"), disk = Disk("0 C:", 5.0, 1184.0))
+        val history = listOf(1.0, 4.0, 5.0).map { s.copy(disk = Disk("0 C:", it, 1184.0)) }
+        val tiles = DashboardModel.tiles(s, history, tablet = false, processes = emptyList())
+
+        assertEquals("", tiles.first { it.kind == TileKind.Gpu }.label)
+        assertEquals("C:", tiles.first { it.kind == TileKind.Disk }.label)
+        assertEquals(listOf(1.0, 4.0, 5.0), tiles.first { it.kind == TileKind.Disk }.series)
+        assertEquals(BatteryNote.Full, tiles.first { it.kind == TileKind.Battery }.battery)
+    }
+
+    @Test
+    fun cpu_tile_shows_the_system_temperature_when_the_die_is_unknown() {
+        val s = snapshot().copy(sensors = listOf(Sensor("System (TZ01)", 76.0, "°C")))
+
+        val cpu = DashboardModel.tiles(s, emptyList(), tablet = false, processes = emptyList()).first { it.kind == TileKind.Cpu }
+
+        assertTrue(cpu.detail, cpu.detail.contains("76°C"))
+        assertEquals(76.0, cpu.systemTempC!!, 0.0)
+    }
+
+    @Test
     fun graph_follows_history_and_rates_read_well() {
         val history = listOf(10.0, 20.0, 30.0).map { snapshot().copy(cpu = Cpu(it)) }
         val tiles = DashboardModel.tiles(snapshot(), history, tablet = false, processes = emptyList())

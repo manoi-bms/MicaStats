@@ -13,6 +13,7 @@ import com.kil0bit.micastats.display.net.PcTarget
 import com.kil0bit.micastats.display.net.TlsOpener
 import com.kil0bit.micastats.display.net.Via
 import com.kil0bit.micastats.display.protocol.Protocol
+import com.kil0bit.micastats.display.protocol.Snapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -30,6 +31,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** True while the PC picker shows: first launch, or the owner chose another PC. */
     val picking: StateFlow<Boolean> = _picking
 
+    private val _longHistory = MutableStateFlow<List<Snapshot>>(emptyList())
+    /** Up to ten minutes of readings for the chart screens; the dashboard tiles show the last one. */
+    val longHistory: StateFlow<List<Snapshot>> = _longHistory
+
+    private val _open = MutableStateFlow<TileKind?>(null)
+    /** The reading whose chart is open, or null on the dashboard. */
+    val open: StateFlow<TileKind?> = _open
+
+    fun openChart(kind: TileKind?) {
+        _open.value = kind
+    }
+
     private val _alert = MutableStateFlow<AlertNote?>(null)
     /** The latest alert from the PC, cleared a minute after it came. */
     val alert: StateFlow<AlertNote?> = _alert
@@ -43,6 +56,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         followMovedPc()
+        viewModelScope.launch {
+            connection.snapshot.collect { snapshot ->
+                if (snapshot == null) {
+                    _longHistory.value = emptyList()
+                } else if (_longHistory.value.lastOrNull()?.t != snapshot.t) {
+                    // Start from the PC's own minute of history, then keep adding each second.
+                    val base = _longHistory.value.ifEmpty { connection.history.value.dropLast(1) }
+                    _longHistory.value = (base + snapshot).takeLast(600)
+                }
+            }
+        }
         val last = store.last()
         if (last != null) {
             connect(PcTarget(last.pcName, last.lastHost, last.lastPort, if (last.lastHost == USB_HOST) Via.Usb else Via.Wifi, last.pcId))

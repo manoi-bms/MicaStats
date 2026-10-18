@@ -28,7 +28,27 @@ namespace Kil0bitSystemMonitor
             MeetingAsr2BaseUrlBox.Text = config.MeetingAsr2BaseUrl;
             MeetingAsr1BaseUrlBox.Text = config.MeetingAsr1BaseUrl;
             MeetingTtsBaseUrlBox.Text = config.MeetingTtsBaseUrl;
+            (config.MeetingAsrService switch { "ASR1" => MeetingModeAsr1, "Both" => MeetingModeBoth, _ => MeetingModeAsr2 })
+                .IsChecked = true;
+            ShowMeetingModeServices();
             MeetingServicesStatus.Text = DescribeMeetingReadinessForDisplay(config);
+        }
+
+        private string SelectedMeetingMode =>
+            MeetingModeAsr1.IsChecked == true ? "ASR1" : MeetingModeBoth.IsChecked == true ? "Both" : "ASR2";
+
+        private void OnMeetingModeChanged(object sender, System.Windows.RoutedEventArgs e) => ShowMeetingModeServices();
+
+        /// <summary>Dims the service card the selected mode does not use; its address stays editable and saved.</summary>
+        private void ShowMeetingModeServices()
+        {
+            if (MeetingAsr2Card == null || MeetingAsr1Card == null) return;
+            string mode = SelectedMeetingMode;
+            bool asr2Used = mode != "ASR1", asr1Used = mode != "ASR2";
+            MeetingAsr2Card.Opacity = asr2Used ? 1 : 0.55;
+            MeetingAsr1Card.Opacity = asr1Used ? 1 : 0.55;
+            MeetingAsr2Unused.Visibility = asr2Used ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
+            MeetingAsr1Unused.Visibility = asr1Used ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
         }
 
         private async void OnSaveMeetingServices(object sender, System.Windows.RoutedEventArgs e)
@@ -44,7 +64,8 @@ namespace Kil0bitSystemMonitor
                     MeetingAsr1BaseUrlBox.Text,
                     MeetingTtsBaseUrlBox.Text,
                     App.ApplyMeetingServiceSettingsAsync,
-                    _config.SaveConfig);
+                    _config.SaveConfig,
+                    SelectedMeetingMode);
                 bool saved = status.StartsWith("Saved.", StringComparison.Ordinal);
                 MeetingServicesStatus.Text = saved
                     ? DescribeMeetingReadinessForDisplay(_config.Config, saved: true)
@@ -73,7 +94,8 @@ namespace Kil0bitSystemMonitor
             string? asr1Input,
             string? ttsInput,
             Func<Action, Task> apply,
-            Action save)
+            Action save,
+            string? asrMode = null)
         {
             if (!TryNormalizeOptionalBaseUrl(asr2Input, out string asr2))
                 return "ASR2 needs an HTTP or HTTPS base URL including its API path, or leave it blank.";
@@ -87,6 +109,7 @@ namespace Kil0bitSystemMonitor
                 config.MeetingAsr2BaseUrl = asr2;
                 config.MeetingAsr1BaseUrl = asr1;
                 config.MeetingTtsBaseUrl = tts;
+                if (asrMode != null) config.MeetingAsrService = asrMode;
             });
             save();
             return DescribeMeetingReadiness(config, saved: true);

@@ -109,6 +109,34 @@ public class MeetingSettingsTests
         Assert.StartsWith("ASR2 + ASR1 comparison configured.", SettingsWindow.DescribeMeetingReadiness(config));
     }
 
+    [Theory]
+    [InlineData("ASR2")]
+    [InlineData("ASR1")]
+    [InlineData("Both")]
+    public async Task Saving_stores_the_selected_transcription_mode(string mode)
+    {
+        var config = new AppConfig { MeetingAsrService = mode == "ASR2" ? "Both" : "ASR2" };
+
+        await SettingsWindow.SaveMeetingServiceSettingsAsync(
+            config, "https://asr-two.example/v1", "https://asr-one.example/v1", "",
+            apply => { apply(); return Task.CompletedTask; }, () => { }, mode);
+
+        Assert.Equal(mode, config.MeetingAsrService);
+    }
+
+    [Fact]
+    public void Meeting_page_offers_one_service_or_both()
+    {
+        XDocument markup = UiMarkup.Load("SettingsWindow.xaml");
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+        var modes = markup.Descendants().Where(element => element.Name.LocalName == "RadioButton" &&
+            element.Attribute("GroupName")?.Value == "MeetingAsrMode").ToList();
+
+        Assert.Equal(new[] { "MeetingModeAsr2", "MeetingModeAsr1", "MeetingModeBoth" },
+            modes.Select(mode => mode.Attribute(x + "Name")?.Value));
+    }
+
     [Fact]
     public void Meeting_has_a_dedicated_navigation_page_with_generic_examples_and_no_private_host()
     {

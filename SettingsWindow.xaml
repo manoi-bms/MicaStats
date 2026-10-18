@@ -1338,12 +1338,52 @@
                     <!-- Meeting services -->
                     <StackPanel x:Name="MeetingSection" Visibility="Collapsed">
                         <TextBlock Text="{loc:Text 'Meeting services'}" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                        <TextBlock Text="{loc:Text 'Configure one ASR service for single-service transcription, or both for ASR2 + ASR1 comparison. Comparison sends the same audio to both services concurrently. Choose the mode in Meeting Assistant. Add TTS only for speech output.'}"
+                        <TextBlock Text="{loc:Text 'Choose the transcription mode, then add the address of each service it uses. The Meeting Assistant follows the same choice. Add TTS only for speech output.'}"
                                    Opacity="0.68" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,20"/>
                         <TextBlock Text="{loc:Text 'Test connection checks the address currently entered without saving it. ASR sends one second of generated silence; TTS sends a fixed test phrase and checks the audio without playing it. Tests run only when clicked and stop after 20 seconds.'}"
                                    Opacity="0.68" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,20"/>
 
+                        <!-- Transcription mode: one service, or both for comparison -->
                         <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                                BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
+                                BorderThickness="1" CornerRadius="10" Padding="20,18" Margin="0,0,0,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="42" Height="42" CornerRadius="21" Background="#263B82F6" Margin="0,0,16,0" VerticalAlignment="Top">
+                                    <ui:FontIcon Glyph="&#xE720;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{loc:Text 'Transcription mode'}" FontWeight="SemiBold" FontSize="16"/>
+                                    <TextBlock Text="{loc:Text 'Choose which speech recognition service the Meeting Assistant uses.'}" Opacity="0.62" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                                    <RadioButton x:Name="MeetingModeAsr2" GroupName="MeetingAsrMode" Checked="OnMeetingModeChanged" Margin="0,0,0,6"
+                                                 AutomationProperties.Name="{loc:Text 'Use ASR2 only'}">
+                                        <StackPanel>
+                                            <TextBlock Text="{loc:Text 'ASR2 only · Qwen'}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{loc:Text 'Recommended. Detects the language: Thai, English and many more.'}" Opacity="0.62" FontSize="12" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="MeetingModeAsr1" GroupName="MeetingAsrMode" Checked="OnMeetingModeChanged" Margin="0,0,0,6"
+                                                 AutomationProperties.Name="{loc:Text 'Use ASR1 only'}">
+                                        <StackPanel>
+                                            <TextBlock Text="{loc:Text 'ASR1 only · Typhoon'}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{loc:Text 'Thai only. English speech is not recognized.'}" Opacity="0.62" FontSize="12" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="MeetingModeBoth" GroupName="MeetingAsrMode" Checked="OnMeetingModeChanged"
+                                                 AutomationProperties.Name="{loc:Text 'Use both and compare'}">
+                                        <StackPanel>
+                                            <TextBlock Text="{loc:Text 'Both · compare ASR2 and ASR1'}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{loc:Text 'Sends the same audio to both. The transcript shows ASR2 and flags where ASR1 heard something different.'}" Opacity="0.62" FontSize="12" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border x:Name="MeetingAsr2Card" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
                                 BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
                                 BorderThickness="1" CornerRadius="10" Padding="20,18" Margin="0,0,0,12">
                             <Grid>
@@ -1357,6 +1397,7 @@
                                 <StackPanel Grid.Column="1">
                                     <TextBlock Text="{loc:Text 'ASR2 · Qwen speech recognition'}" FontWeight="SemiBold" FontSize="16"/>
                                     <TextBlock Text="{loc:Text 'Qwen profile · Single service or dual comparison · model Qwen/Qwen3-ASR-1.7B'}" Opacity="0.62" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,12"/>
+                                    <TextBlock x:Name="MeetingAsr2Unused" Text="{loc:Text 'Not used in the selected mode. Its address is kept.'}" Visibility="Collapsed" FontSize="12" Opacity="0.8" Margin="0,-6,0,10"/>
                                     <TextBlock Text="{loc:Text 'Base URL (includes /v1)'}" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,5"/>
                                     <TextBox x:Name="MeetingAsr2BaseUrlBox" MinWidth="460" Padding="10,7" ToolTip="{loc:Text 'Example: https://asr.example/v1'}"/>
                                     <TextBlock Text="{loc:Text 'Example: https://asr.example/v1'}" Opacity="0.48" FontSize="11.5" Margin="2,5,0,0"/>
@@ -1369,7 +1410,7 @@
                             </Grid>
                         </Border>
 
-                        <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                        <Border x:Name="MeetingAsr1Card" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
                                 BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
                                 BorderThickness="1" CornerRadius="10" Padding="20,18" Margin="0,0,0,12">
                             <Grid>
@@ -1383,6 +1424,7 @@
                                 <StackPanel Grid.Column="1">
                                     <TextBlock Text="{loc:Text 'ASR1 · Typhoon speech recognition'}" FontWeight="SemiBold" FontSize="16"/>
                                     <TextBlock Text="{loc:Text 'Typhoon profile · Alternative or comparison partner to ASR2 · model typhoon-asr-realtime'}" Opacity="0.62" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,12"/>
+                                    <TextBlock x:Name="MeetingAsr1Unused" Text="{loc:Text 'Not used in the selected mode. Its address is kept.'}" Visibility="Collapsed" FontSize="12" Opacity="0.8" Margin="0,-6,0,10"/>
                                     <TextBlock Text="{loc:Text 'Base URL (includes /v1)'}" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,5"/>
                                     <TextBox x:Name="MeetingAsr1BaseUrlBox" MinWidth="460" Padding="10,7" ToolTip="{loc:Text 'Example: https://asr.example/v1'}"/>
                                     <TextBlock Text="{loc:Text 'Example: https://asr.example/v1'}" Opacity="0.48" FontSize="11.5" Margin="2,5,0,0"/>

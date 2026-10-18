@@ -82,6 +82,12 @@ public partial class MeetingWindow : Window
             if (e.PropertyName == nameof(AppConfig.MeetingAiResponseLanguage) && !Dispatcher.HasShutdownStarted)
                 Dispatcher.BeginInvoke(new Action(() => AiLanguageChoice.SelectedValue = _config.MeetingAiResponseLanguage));
         }
+        if (e.PropertyName == nameof(AppConfig.MeetingAsrService) && !Dispatcher.HasShutdownStarted)
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                int index = _config.MeetingAsrService switch { "ASR1" => 1, "Both" => 2, _ => 0 };
+                if (ServiceChoice.SelectedIndex != index) ServiceChoice.SelectedIndex = index;
+            }));
         if (e.PropertyName is nameof(AppConfig.MeetingAsr1BaseUrl) or nameof(AppConfig.MeetingAsr2BaseUrl) or nameof(AppConfig.MeetingTtsBaseUrl))
         {
             if (e.PropertyName == nameof(AppConfig.MeetingTtsBaseUrl))
@@ -176,6 +182,8 @@ public partial class MeetingWindow : Window
     private void Service_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (ServiceText == null) return;
+        // The same choice as Settings > Meeting services; each follows the other.
+        _config.MeetingAsrService = ServiceChoice.SelectedIndex switch { 1 => "ASR1", 2 => "Both", _ => "ASR2" };
         RefreshServiceReadiness();
         if (StartButton != null) RefreshState();
     }

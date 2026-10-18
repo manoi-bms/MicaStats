@@ -170,6 +170,56 @@ public class MeetingWindowTests
     });
 
     [Fact]
+    public void Transcript_shows_one_header_per_turn_and_a_new_one_on_a_change_or_pause() => UiThread.Run(() =>
+    {
+        var view = new MeetingTranscriptView();
+        view.SetTranscript([
+            new("a", MeetingSource.Microphone, TimeSpan.Zero, TimeSpan.FromSeconds(4), "First thought."),
+            new("b", MeetingSource.Microphone, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(4), "Second thought."),
+            new("c", MeetingSource.Output, TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(4), "A reply."),
+            new("d", MeetingSource.Output, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(4), "After a pause."),
+        ], []);
+
+        Assert.Equal(1, Occurrences(view.Text, "Microphone"));
+        Assert.Equal(2, Occurrences(view.Text, "Conference audio"));
+        Assert.True(view.Text.IndexOf("First thought.", StringComparison.Ordinal) < view.Text.IndexOf("Second thought.", StringComparison.Ordinal));
+        Assert.Contains("01:00", view.Text);
+    });
+
+    [Fact]
+    public Task Conversation_turns_render_at_minimum_width() => UiThread.RunAsync(async () =>
+    {
+        string output = Path.Combine(FindRepoRoot(), "artifacts", "meeting-ui");
+        Directory.CreateDirectory(output);
+        var config = Configured();
+        config.AskTheme = "Dark";
+        var window = CreateWindow(config, out _, out _, out _);
+        try
+        {
+            window.TranscriptText.SetTranscript([
+                new("a", MeetingSource.Output, TimeSpan.Zero, TimeSpan.FromSeconds(4), "Good morning everyone, let's start with the budget."),
+                new("b", MeetingSource.Output, TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(4), "We are about ten percent over on hosting."),
+                new("c", MeetingSource.Microphone, TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(4), "เราย้ายบางส่วนไปเซิร์ฟเวอร์ภายในได้ไหมครับ"),
+                new("d", MeetingSource.Output, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(4), "Yes, I'll check it this week."),
+            ], [new(TimeSpan.FromSeconds(16), TimeSpan.FromSeconds(30))]);
+            window.TranscriptEmpty.Visibility = Visibility.Collapsed;
+            await Task.Delay(30);
+            RenderWindow(window, 780, 600, Path.Combine(output, "meeting-turns-780x600.png"));
+            RenderWindow(window, 780, 1000, Path.Combine(output, "meeting-turns-780x1000.png"));
+            Assert.Equal(1, Occurrences(window.TranscriptText.Text, "Microphone"));
+        }
+        finally { window.Close(); await Task.Yield(); }
+    });
+
+    private static int Occurrences(string text, string value)
+    {
+        int count = 0;
+        for (int at = text.IndexOf(value, StringComparison.Ordinal); at >= 0; at = text.IndexOf(value, at + value.Length, StringComparison.Ordinal))
+            count++;
+        return count;
+    }
+
+    [Fact]
     public Task Hiding_and_closing_stop_display_polling_without_stopping_a_hidden_meeting() => UiThread.RunAsync(async () =>
     {
         var window = CreateWindow(Configured(), out var io, out var session, out _);
@@ -334,14 +384,15 @@ public class MeetingWindowTests
             await WaitUntil(() => window.StartButton.IsEnabled);
             window.StartButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             io.Emit(MeetingSource.Output, TimeSpan.Zero);
-            await WaitUntil(() => window.TranscriptText.Text.Contains("ASR1 alternative:", StringComparison.Ordinal));
+            await WaitUntil(() => window.TranscriptText.Text.Contains("ASR1 heard:", StringComparison.Ordinal));
 
             var segment = Assert.Single(session.Segments);
             Assert.NotNull(segment.Comparison);
             Assert.Equal("Both", config.MeetingAsrService);
             Assert.Equal(new[] { AsrService.Asr2, AsrService.Asr1 }.Order(), io.AsrServices.Order());
-            Assert.Contains("ASR2: Could we move the rollout to Thursday?", window.TranscriptText.Text);
-            Assert.Contains("ASR1 alternative: Could we move the rollout to Friday?", window.TranscriptText.Text);
+            Assert.Contains("Could we move the rollout to Thursday?", window.TranscriptText.Text);
+            Assert.DoesNotContain("ASR2: Could", window.TranscriptText.Text);
+            Assert.Contains("ASR1 heard: Could we move the rollout to Friday?", window.TranscriptText.Text);
         }
         finally { window.Close(); await Task.Yield(); }
     });
@@ -634,7 +685,7 @@ public class MeetingWindowTests
         {
             window.StartButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             io.Emit(MeetingSource.Output, TimeSpan.Zero);
-            await WaitUntil(() => window.TranscriptText.Text.Contains("ASR1 alternative:", StringComparison.Ordinal));
+            await WaitUntil(() => window.TranscriptText.Text.Contains("ASR1 heard:", StringComparison.Ordinal));
             RenderWindow(window, 780, 600, Path.Combine(output, "meeting-dual-transcript-780x600.png"));
             string source = Assert.Single(session.Segments).Id;
             io.Analysis = new MeetingAnalysis("กำหนดส่งงานยังไม่ชัดเจน: ผลถอดเสียงสองบริการระบุวันต่างกัน", [],

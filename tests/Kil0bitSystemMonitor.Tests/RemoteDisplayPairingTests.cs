@@ -110,15 +110,17 @@ public sealed class RemoteDisplayPairingTests
     }
 
     [Fact]
-    public void notices_are_at_least_thirty_seconds_apart()
+    public void a_sender_that_left_waits_before_asking_again_without_delaying_others()
     {
         var pairing = new DisplayPairing(_clock);
-        pairing.Request("phone-1", "Phone", "192.168.1.50");
-        pairing.Decline("phone-1");
+        pairing.Withdraw(pairing.Request("phone-1", "Phone", "192.168.1.50")!);
 
-        Assert.Null(pairing.Request("phone-2", "Phone", "192.168.1.60"));
+        Assert.Null(pairing.Request("phone-2", "Phone", "192.168.1.50"));
+        var other = pairing.Request("tablet", "Tablet", "192.168.1.60");
+        Assert.NotNull(other);
+        pairing.Withdraw(other!);
         _clock.Advance(TimeSpan.FromSeconds(31));
-        Assert.NotNull(pairing.Request("phone-2", "Phone", "192.168.1.60"));
+        Assert.NotNull(pairing.Request("phone-2", "Phone", "192.168.1.50"));
     }
 
     [Fact]
@@ -225,20 +227,39 @@ public sealed class RemoteDisplayPairingTests
     }
 
     [Fact]
-    public void repeated_unanswered_requests_back_off()
+    public void repeated_withdrawals_from_one_sender_back_off()
     {
         var pairing = new DisplayPairing(_clock);
         for (int i = 0; i < 3; i++)
         {
             _clock.Advance(TimeSpan.FromMinutes(1));
-            Assert.NotNull(pairing.Request("phone-" + i, "Phone", "10.0.0." + i));
-            pairing.Decline("phone-" + i);
+            pairing.Withdraw(pairing.Request("phone-" + i, "Phone", "10.0.0.5")!);
         }
 
-        // Three ended requests: the next notice waits 2 minutes, not 30 seconds.
+        // Three in a row from one sender: the next waits 2 minutes, not 30 seconds.
         _clock.Advance(TimeSpan.FromSeconds(90));
-        Assert.Null(pairing.Request("phone-9", "Phone", "10.0.0.9"));
+        Assert.Null(pairing.Request("phone-9", "Phone", "10.0.0.5"));
         _clock.Advance(TimeSpan.FromSeconds(31));
-        Assert.NotNull(pairing.Request("phone-9", "Phone", "10.0.0.9"));
+        Assert.NotNull(pairing.Request("phone-9", "Phone", "10.0.0.5"));
+    }
+
+    [Fact]
+    public void many_senders_get_at_most_six_notices_in_ten_minutes()
+    {
+        var pairing = new DisplayPairing(_clock);
+        int notices = 0;
+        for (int i = 0; i < 20; i++)
+        {
+            if (pairing.Request("phone-" + i, "Phone", "10.0.1." + i) is { } request)
+            {
+                notices++;
+                pairing.Withdraw(request);
+            }
+            _clock.Advance(TimeSpan.FromSeconds(10));
+        }
+
+        Assert.Equal(DisplayPairing.MaxNoticesPerWindow, notices);
+        _clock.Advance(TimeSpan.FromMinutes(10));
+        Assert.NotNull(pairing.Request("late", "Phone", "10.0.2.1"));
     }
 }

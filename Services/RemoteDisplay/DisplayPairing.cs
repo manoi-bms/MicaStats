@@ -30,9 +30,15 @@ public sealed class DisplayPairing(TimeProvider clock)
     private static readonly TimeSpan BackOffWindow = TimeSpan.FromMinutes(30);
     public const int MaxAttempts = 5;
 
+    /// <summary>Notices from all senders together in <see cref="NoticeWindow"/>, against many-address spam.</summary>
+    public const int MaxNoticesPerWindow = 6;
+    public static readonly TimeSpan NoticeWindow = TimeSpan.FromMinutes(10);
+
     private readonly object _gate = new();
     private readonly Dictionary<string, DateTimeOffset> _mutedUntil = new();
-    private readonly List<DateTimeOffset> _ended = new();
+    /// <summary>When each sender's requests ended; its own back-off, so one sender cannot delay others.</summary>
+    private readonly Dictionary<string, List<DateTimeOffset>> _ended = new();
+    private readonly List<DateTimeOffset> _notices = new();
     private PairingRequest? _request;
     private DateTimeOffset _requestedAt;
     private Session? _session;
@@ -75,7 +81,10 @@ public sealed class DisplayPairing(TimeProvider clock)
             ExpireRequest(now);
             string sender = Sender(address);
             if (Muted(deviceId, now) || (sender.Length > 0 && Muted(sender, now))) return null;
-            if (_request != null || Live(now) != null || TooSoon(now)) return null;
+            if (_request != null || Live(now) != null || TooSoon(SenderKey(deviceId, sender), now)) return null;
+            _notices.RemoveAll(at => now - at >= NoticeWindow);
+            if (_notices.Count >= MaxNoticesPerWindow) return null;
+            _notices.Add(now);
             request = _request = new PairingRequest(deviceId, deviceName, address, Guid.NewGuid().ToString("N"));
             _requestedAt = now;
         }
@@ -211,18 +220,31 @@ public sealed class DisplayPairing(TimeProvider clock)
 
     private bool Muted(string key, DateTimeOffset now) => _mutedUntil.TryGetValue(key, out var until) && now < until;
 
-    /// <summary>30 s after one ended request, doubling with each further one in the last 30 minutes, up to 10 minutes.</summary>
-    private bool TooSoon(DateTimeOffset now)
+    /// <summary>A sender is its address when known, otherwise its device id.</summary>
+    private static string SenderKey(string deviceId, string sender) => sender.Length > 0 ? sender : deviceId;
+
+    /// <summary>
+    /// 30 s after this sender's last ended request, doubling with each further one in the last 30
+    /// minutes, up to 10 minutes. Other senders are not delayed by it.
+    /// </summary>
+    private bool TooSoon(string senderKey, DateTimeOffset now)
     {
-        _ended.RemoveAll(at => now - at > BackOffWindow);
-        if (_ended.Count == 0) return false;
-        double seconds = Math.Min(NoticeSpacing.TotalSeconds * Math.Pow(2, _ended.Count - 1), MaxSpacing.TotalSeconds);
-        return now - _ended.Max() < TimeSpan.FromSeconds(seconds);
+        if (!_ended.TryGetValue(senderKey, out var ended)) return false;
+        ended.RemoveAll(at => now - at > BackOffWindow);
+        if (ended.Count == 0)
+        {
+            _ended.Remove(senderKey);
+            return false;
+        }
+        double seconds = Math.Min(NoticeSpacing.TotalSeconds * Math.Pow(2, ended.Count - 1), MaxSpacing.TotalSeconds);
+        return now - ended.Max() < TimeSpan.FromSeconds(seconds);
     }
 
     private void End(PairingRequest request, DateTimeOffset at, DateTimeOffset? muteUntil)
     {
-        _ended.Add(at);
+        string key = SenderKey(request.DeviceId, Sender(request.Address));
+        if (!_ended.TryGetValue(key, out var ended)) _ended[key] = ended = new List<DateTimeOffset>();
+        ended.Add(at);
         if (muteUntil is not { } until) return;
         _mutedUntil[request.DeviceId] = until;
         string sender = Sender(request.Address);

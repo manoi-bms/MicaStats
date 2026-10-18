@@ -97,6 +97,31 @@ public sealed class RemoteDisplayPairingTests
     }
 
     [Fact]
+    public void new_device_ids_from_a_muted_address_stay_quiet()
+    {
+        var pairing = new DisplayPairing(_clock);
+        Assert.NotNull(pairing.Request("phone-1", "Phone", "192.168.1.50"));
+        pairing.Decline("phone-1");
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.Null(pairing.Request("phone-2", "Phone", "192.168.1.50"));
+        Assert.NotNull(pairing.Request("phone-3", "Tablet", "192.168.1.60"));
+        Assert.Equal("192.168.1.60", pairing.PendingRequest?.Address);
+    }
+
+    [Fact]
+    public void notices_are_at_least_thirty_seconds_apart()
+    {
+        var pairing = new DisplayPairing(_clock);
+        pairing.Request("phone-1", "Phone", "192.168.1.50");
+        pairing.Decline("phone-1");
+
+        Assert.Null(pairing.Request("phone-2", "Phone", "192.168.1.60"));
+        _clock.Advance(TimeSpan.FromSeconds(31));
+        Assert.NotNull(pairing.Request("phone-2", "Phone", "192.168.1.60"));
+    }
+
+    [Fact]
     public void five_wrong_codes_end_the_session()
     {
         var pairing = new DisplayPairing(_clock);

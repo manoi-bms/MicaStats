@@ -6,7 +6,8 @@ namespace Kil0bitSystemMonitor.Services.RemoteDisplay;
 
 public enum PairResult { Paired, Wrong, Expired, NoSession }
 
-public sealed record PairingRequest(string DeviceId, string DeviceName);
+/// <param name="Address">The network address the request came from, shown to the owner.</param>
+public sealed record PairingRequest(string DeviceId, string DeviceName, string Address = "");
 
 /// <summary>
 /// Pairing a new display device. An unknown device only asks; the owner must click Pair before a
@@ -18,12 +19,14 @@ public sealed class DisplayPairing(TimeProvider clock)
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan RequestLifetime = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan MuteFor = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan NoticeSpacing = TimeSpan.FromSeconds(30);
     public const int MaxAttempts = 5;
 
     private readonly object _gate = new();
     private readonly Dictionary<string, DateTimeOffset> _mutedUntil = new();
     private PairingRequest? _request;
     private DateTimeOffset _requestedAt;
+    private DateTimeOffset _lastEnded = DateTimeOffset.MinValue;
     private Session? _session;
 
     private sealed class Session(string deviceId, string code, DateTimeOffset expires)
@@ -51,17 +54,21 @@ public sealed class DisplayPairing(TimeProvider clock)
         get { lock (_gate) { ExpireRequest(clock.GetUtcNow()); return _request; } }
     }
 
-    /// <summary>Asks the owner to pair; null while the device is muted or a request is already open.</summary>
-    public PairingRequest? Request(string deviceId, string deviceName)
+    /// <summary>
+    /// Asks the owner to pair; null while the device or its address is muted, a request is already
+    /// open, or the last one ended under 30 seconds ago. The device id is the phone's own choice, so
+    /// the mute also covers the address it came from.
+    /// </summary>
+    public PairingRequest? Request(string deviceId, string deviceName, string address = "")
     {
         PairingRequest request;
         lock (_gate)
         {
             var now = clock.GetUtcNow();
             ExpireRequest(now);
-            if (_mutedUntil.TryGetValue(deviceId, out var until) && now < until) return null;
-            if (_request != null || Live(now) != null) return null;
-            request = _request = new PairingRequest(deviceId, deviceName);
+            if (Muted(deviceId, now) || (address.Length > 0 && Muted("@" + address, now))) return null;
+            if (_request != null || Live(now) != null || now - _lastEnded < NoticeSpacing) return null;
+            request = _request = new PairingRequest(deviceId, deviceName, address);
             _requestedAt = now;
         }
         Requested?.Invoke(request);
@@ -88,11 +95,29 @@ public sealed class DisplayPairing(TimeProvider clock)
     {
         lock (_gate)
         {
-            if (_request?.DeviceId == deviceId) _request = null;
+            var now = clock.GetUtcNow();
+            if (_request?.DeviceId == deviceId)
+            {
+                Mute(_request, now + MuteFor);
+                _request = null;
+            }
             if (_session?.DeviceId == deviceId) _session = null;
-            _mutedUntil[deviceId] = clock.GetUtcNow() + MuteFor;
+            _mutedUntil[deviceId] = now + MuteFor;
+            _lastEnded = now;
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>The owner accepted this device and its code is still valid.</summary>
+    public bool HasCodeFor(string deviceId)
+    {
+        lock (_gate) return Live(clock.GetUtcNow())?.DeviceId == deviceId;
+    }
+
+    /// <summary>This device's request is still waiting for the owner.</summary>
+    public bool IsWaiting(string deviceId)
+    {
+        lock (_gate) { ExpireRequest(clock.GetUtcNow()); return _request?.DeviceId == deviceId; }
     }
 
     public int AttemptsLeft(string deviceId)
@@ -132,6 +157,14 @@ public sealed class DisplayPairing(TimeProvider clock)
         return result;
     }
 
+    private bool Muted(string key, DateTimeOffset now) => _mutedUntil.TryGetValue(key, out var until) && now < until;
+
+    private void Mute(PairingRequest request, DateTimeOffset until)
+    {
+        _mutedUntil[request.DeviceId] = until;
+        if (request.Address.Length > 0) _mutedUntil["@" + request.Address] = until;
+    }
+
     private Session? Live(DateTimeOffset now)
     {
         if (_session != null && now >= _session.Expires) _session = null;
@@ -142,7 +175,8 @@ public sealed class DisplayPairing(TimeProvider clock)
     private void ExpireRequest(DateTimeOffset now)
     {
         if (_request == null || now - _requestedAt < RequestLifetime) return;
-        _mutedUntil[_request.DeviceId] = _requestedAt + RequestLifetime + MuteFor;
+        Mute(_request, _requestedAt + RequestLifetime + MuteFor);
+        _lastEnded = _requestedAt + RequestLifetime;
         _request = null;
     }
 }

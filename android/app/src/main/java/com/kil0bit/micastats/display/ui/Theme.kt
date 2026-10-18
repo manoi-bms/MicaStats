@@ -3,6 +3,7 @@ package com.kil0bit.micastats.display.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
@@ -29,7 +30,21 @@ object Palette {
     val Processes = Color(0xFFF472B6)
     val Sensors = Color(0xFFFBBF24)
 
-    val Screen = Brush.verticalGradient(listOf(BackgroundTop, Background))
+    /** The second stop of each reading's gradient, for rings and bars. */
+    val CpuDeep = Color(0xFF6366F1)
+    val GpuDeep = Color(0xFF7C3AED)
+    val MemoryDeep = Color(0xFF059669)
+    val NetworkDeep = Color(0xFF2563EB)
+    val DiskDeep = Color(0xFFF43F5E)
+    val BatteryDeep = Color(0xFF22C55E)
+    /** Kernel time and upload, as iStat Menus draws them. */
+    val Red = Color(0xFFF0524F)
+    val RedDeep = Color(0xFFE11D48)
+
+    val Card = Brush.linearGradient(listOf(Color(0x12FFFFFF), Color(0x05FFFFFF)))
+    val CardLine = Color(0x17FFFFFF)
+
+    val Screen = Brush.radialGradient(listOf(Color(0xFF1D2340), Color(0xFF0B0D14)), center = Offset.Zero, radius = 1800f)
     val Brand = Brush.linearGradient(listOf(Color(0xFF3FD2E4), Color(0xFF6366F1)))
 }
 

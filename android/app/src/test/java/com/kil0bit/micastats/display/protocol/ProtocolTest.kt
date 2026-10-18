@@ -32,6 +32,22 @@ class ProtocolTest {
     }
 
     @Test
+    fun decodes_panel_details() {
+        val line = """{"type":"snapshot","t":1,"cpu":{"usage":24,"system":5.4,"cores":[10,81],"name":"AMD Ryzen AI 9"},""" +
+            """"gpu":{"usage":2,"name":""},"ram":{"pct":63,"usedGb":40,"totalGb":64,"commitPct":48.2,"cachedGb":9},""" +
+            """"net":{"downBps":0,"upBps":0,"adapter":""},"sensors":[],"hot":[],"uptimeS":4320}"""
+
+        val snapshot = (Protocol.decode(line) as Incoming.SnapshotMsg).snapshot
+
+        assertEquals(5.4, snapshot.cpu.system!!, 0.0)
+        assertEquals(listOf(10.0, 81.0), snapshot.cpu.cores)
+        assertEquals("AMD Ryzen AI 9", snapshot.cpu.name)
+        assertEquals(48.2, snapshot.ram.commitPct!!, 0.0)
+        assertEquals(9.0, snapshot.ram.cachedGb!!, 0.0)
+        assertEquals(4320L, snapshot.uptimeS)
+    }
+
+    @Test
     fun encodes_hello_with_token_and_wants() {
         val line = Protocol.hello("dev-1", "OPPO A31", token = "tok", wantsProcesses = true)
         assertTrue(line.endsWith("\n"))

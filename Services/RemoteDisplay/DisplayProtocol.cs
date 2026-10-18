@@ -18,11 +18,14 @@ public sealed record DisplaySnapshot(
     DisplayDisk? Disk,
     DisplayBattery? Battery,
     IReadOnlyList<DisplaySensor> Sensors,
-    IReadOnlyList<string> Hot);
+    IReadOnlyList<string> Hot,
+    long? UptimeS = null);
 
-public sealed record DisplayCpu(double Usage, double? Ghz, double? TempC);
+/// <param name="System">Kernel-mode share of the usage, for the User/System split.</param>
+/// <param name="Cores">Each logical core's load, whole percent; left out of history lines.</param>
+public sealed record DisplayCpu(double Usage, double? Ghz, double? TempC, double? System = null, IReadOnlyList<double>? Cores = null, string? Name = null);
 public sealed record DisplayGpu(double Usage, double? TempC, double? VramGb, string Name);
-public sealed record DisplayRam(double Pct, double UsedGb, double TotalGb);
+public sealed record DisplayRam(double Pct, double UsedGb, double TotalGb, double? CommitPct = null, double? CachedGb = null);
 public sealed record DisplayNet(double DownBps, double UpBps, string Adapter);
 public sealed record DisplayDisk(string Name, double Activity, double FreeGb);
 public sealed record DisplayBattery(int Pct, bool Charging, int? MinutesLeft);

@@ -284,9 +284,10 @@ public sealed class DisplayServer : IAsyncDisposable
                 DisplaySnapshot[] history;
                 lock (server._gate) history = server._history.ToArray();
                 await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Welcome(options.PcId, options.PcName))).ConfigureAwait(false);
-                // In chunks and without the sensor lists: the graphs need neither, and a full
-                // minute in one line would exceed what the phone accepts.
-                foreach (var chunk in history.Select(s => s with { Sensors = Array.Empty<DisplaySensor>() }).Chunk(DisplayProtocol.HistoryChunk))
+                // In chunks and without the sensor lists, per-core loads or names: the graphs need
+                // none of them, and a full minute in one line would exceed what the phone accepts.
+                foreach (var chunk in history.Select(s => s with { Sensors = Array.Empty<DisplaySensor>(), Cpu = s.Cpu with { Cores = null, Name = null } })
+                             .Chunk(DisplayProtocol.HistoryChunk))
                     await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.History(chunk))).ConfigureAwait(false);
                 if (history.Length == 0)
                     await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.History(history))).ConfigureAwait(false);

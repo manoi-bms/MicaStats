@@ -74,8 +74,13 @@ private fun DisplayApp(model: AppViewModel) {
                 if (chart != null) {
                     ChartScreen(chart, longHistory, processes) { model.openChart(null) }
                 } else {
-                    DashboardScreen(name, target.via, stale, DashboardModel.tiles(snapshot, history, model.tablet, processes),
-                        alert, model.tablet, model::choosePc, model::forgetCurrent, model::openChart)
+                    val live = snapshot!!
+                    val subtitle = listOfNotNull(
+                        live.cpu.name.takeIf { it.isNotBlank() },
+                        live.uptimeS?.let { stringResource(R.string.uptime, DashboardModel.uptime(it)) },
+                    ).joinToString(" · ")
+                    DashboardScreen(name, subtitle, target.via, stale, DashboardModel.tiles(live, history, model.tablet, processes),
+                        processes, alert, model.tablet, model::choosePc, model::forgetCurrent, model::openChart)
                 }
             } else {
                 BusyScreen(stringResource(R.string.connecting, target?.name ?: ""), model::choosePc)

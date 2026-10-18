@@ -26,11 +26,21 @@ data class Snapshot(
     val battery: Battery? = null,
     val sensors: List<Sensor> = emptyList(),
     val hot: List<String> = emptyList(),
+    /** Seconds since Windows started; null from an older MicaStats. */
+    val uptimeS: Long? = null,
 )
 
-@Serializable data class Cpu(val usage: Double, val ghz: Double? = null, val tempC: Double? = null)
+/** [system] is the kernel-mode share of [usage]; [cores] each logical core's load (not sent in history). */
+@Serializable data class Cpu(
+    val usage: Double,
+    val ghz: Double? = null,
+    val tempC: Double? = null,
+    val system: Double? = null,
+    val cores: List<Double> = emptyList(),
+    val name: String = "",
+)
 @Serializable data class Gpu(val usage: Double, val tempC: Double? = null, val vramGb: Double? = null, val name: String = "")
-@Serializable data class Ram(val pct: Double, val usedGb: Double, val totalGb: Double)
+@Serializable data class Ram(val pct: Double, val usedGb: Double, val totalGb: Double, val commitPct: Double? = null, val cachedGb: Double? = null)
 @Serializable data class Net(val downBps: Double, val upBps: Double, val adapter: String = "")
 @Serializable data class Disk(val name: String, val activity: Double, val freeGb: Double)
 @Serializable data class Battery(val pct: Int, val charging: Boolean, val minutesLeft: Int? = null)

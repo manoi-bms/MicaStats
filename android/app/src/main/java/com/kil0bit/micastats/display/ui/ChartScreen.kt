@@ -76,7 +76,6 @@ fun ChartScreen(kind: TileKind, samples: List<Snapshot>, processes: List<Proc>, 
     Column(
         Modifier
             .fillMaxSize()
-            .background(Palette.Screen)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -109,7 +108,7 @@ fun ChartScreen(kind: TileKind, samples: List<Snapshot>, processes: List<Proc>, 
                 when {
                     kind == TileKind.Processes -> ListBody(processes.map { "${it.name}|${"%.1f".format(it.cpu)}%  ·  ${"%.0f".format(it.ramMb)} MB" })
                     kind == TileKind.Sensors -> ListBody(samples.lastOrNull()?.sensors?.map { "${it.name}|${"%.1f".format(it.value)} ${it.unit}" } ?: emptyList())
-                    else -> BigChart(data, color, Modifier.fillMaxSize())
+                    else -> BigChart(data, kind.accent(), Modifier.fillMaxSize())
                 }
             }
         }
@@ -163,7 +162,7 @@ private fun StatRow(stat: Stat, color: Color) {
 }
 
 @Composable
-private fun statName(kind: StatKind) = stringResource(
+internal fun statName(kind: StatKind) = stringResource(
     when (kind) {
         StatKind.Current -> R.string.stat_current
         StatKind.Average -> R.string.stat_average
@@ -180,6 +179,12 @@ private fun statName(kind: StatKind) = stringResource(
         StatKind.Adapter -> R.string.stat_adapter
         StatKind.Free -> R.string.stat_free
         StatKind.Status -> R.string.stat_status
+        StatKind.User -> R.string.stat_user
+        StatKind.System -> R.string.stat_system
+        StatKind.Commit -> R.string.stat_commit
+        StatKind.Cached -> R.string.stat_cached
+        StatKind.Load -> R.string.stat_load
+        StatKind.Available -> R.string.stat_available
     },
 )
 
@@ -197,48 +202,24 @@ private fun ListBody(rows: List<String>) {
     }
 }
 
-/** A large area chart with quarter gridlines and a scale on the right edge. */
+/**
+ * The chosen window as iStat-style gradient bars with a scale on the right. CPU stacks its kernel
+ * time in red; network puts upload above the line and download below it.
+ */
 @Composable
-private fun BigChart(data: ChartData, color: Color, modifier: Modifier) {
-    Column(modifier) {
-        Row(Modifier.weight(1f)) {
-            Canvas(Modifier.weight(1f).fillMaxHeight()) {
-                val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 6.dp.toPx()))
-                for (q in 0..4) {
-                    val y = size.height * q / 4
-                    drawLine(Palette.Outline, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx(), pathEffect = if (q in 1..3) dash else null)
-                }
-                data.series.forEach { series ->
-                    val values = series.values
-                    if (values.size < 2) return@forEach
-                    val lineColor = if (series.secondary) Palette.Processes else color
-                    val step = size.width / (values.size - 1)
-                    fun point(i: Int) = Offset(i * step, size.height - (values[i].coerceIn(0.0, data.max) / data.max * size.height).toFloat())
-                    val line = Path().apply {
-                        moveTo(point(0).x, point(0).y)
-                        for (i in 1 until values.size) {
-                            val a = point(i - 1)
-                            val b = point(i)
-                            val mid = (a.x + b.x) / 2
-                            cubicTo(mid, a.y, mid, b.y, b.x, b.y)
-                        }
-                    }
-                    val fill = Path().apply {
-                        addPath(line)
-                        lineTo(size.width, size.height)
-                        lineTo(0f, size.height)
-                        close()
-                    }
-                    drawPath(fill, Brush.verticalGradient(listOf(lineColor.copy(alpha = if (series.secondary) 0.15f else 0.30f), Color.Transparent)))
-                    drawPath(line, lineColor, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
-                    drawCircle(lineColor, radius = 4.dp.toPx(), center = point(values.lastIndex))
-                }
-            }
-            Column(Modifier.fillMaxHeight().padding(start = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                for (q in 4 downTo 0) {
-                    val value = data.max * q / 4
-                    Text(if (data.percent) "%.0f%%".format(value) else DashboardModel.rate(value), color = Palette.Faint, fontSize = 10.sp)
-                }
+private fun BigChart(data: ChartData, accent: Accent, modifier: Modifier) {
+    val main = data.series.firstOrNull { !it.secondary }?.values ?: emptyList()
+    val second = data.series.firstOrNull { it.secondary }?.values ?: emptyList()
+    val bars = main.size.coerceIn(2, 120)
+    if (!data.percent) {
+        MirrorGraph(second, main, accent, modifier, bars = bars)
+        return
+    }
+    Row(modifier) {
+        BarGraph(main, accent, Modifier.weight(1f).fillMaxHeight(), max = data.max, stacked = second, bars = bars)
+        Column(Modifier.fillMaxHeight().padding(start = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            for (q in 4 downTo 0) {
+                Text("%.0f%%".format(data.max * q / 4), color = Palette.Faint, fontSize = 10.sp)
             }
         }
     }

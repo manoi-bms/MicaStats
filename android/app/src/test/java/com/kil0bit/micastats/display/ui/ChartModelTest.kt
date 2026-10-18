@@ -46,4 +46,13 @@ class ChartModelTest {
         assertEquals(4_000_000.0, chart.max, 0.0)
         assertTrue(chart.stats.any { it.kind == StatKind.PeakDown && it.value == "3.8 MB/s" })
     }
+    @Test
+    fun cpu_chart_stacks_system_time_when_known() {
+        val samples = listOf(2.0, 6.0).mapIndexed { i, sys -> sample(i * 1000L, 20.0).let { it.copy(cpu = it.cpu.copy(system = sys)) } }
+
+        val chart = ChartModel.of(TileKind.Cpu, samples, windowSeconds = 60)
+
+        assertEquals(listOf(2.0, 6.0), chart.series.single { it.secondary }.values)
+        assertEquals("6%", chart.stats.first { it.kind == StatKind.System }.value)
+    }
 }

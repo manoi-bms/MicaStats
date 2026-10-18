@@ -57,7 +57,8 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
 {
     private readonly AppConfig _config;
     private readonly RemoteDisplayHostServices _services;
-    private readonly DisplaySnapshotBuilder _builder = new();
+    private readonly DisplaySnapshotBuilder _builder = new(
+        () => SystemInfoProvider.IsResolved ? SystemInfoProvider.Current.CpuName : "", () => SystemInfoProvider.Uptime);
     private readonly SemaphoreSlim _apply = new(1, 1);
     private DisplayServer? _server;
     private System.Security.Cryptography.X509Certificates.X509Certificate2? _certificate;

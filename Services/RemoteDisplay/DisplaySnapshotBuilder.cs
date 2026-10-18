@@ -7,7 +7,9 @@ using Kil0bitSystemMonitor.Services.Diagnostics;
 namespace Kil0bitSystemMonitor.Services.RemoteDisplay;
 
 /// <summary>Turns one telemetry tick into the snapshot a display device shows.</summary>
-public sealed class DisplaySnapshotBuilder
+/// <param name="cpuName">The processor's name for the device's header; empty leaves it out.</param>
+/// <param name="uptime">How long Windows has been running; null leaves it out.</param>
+public sealed class DisplaySnapshotBuilder(Func<string>? cpuName = null, Func<TimeSpan>? uptime = null)
 {
     private const double Gb = 1024d * 1024 * 1024;
 
@@ -16,16 +18,21 @@ public sealed class DisplaySnapshotBuilder
     {
         // The busiest of the disks telemetry already filtered to the owner's selection.
         DiskMetric? disk = m.Disks.Where(d => d.TotalBytes > 0).OrderByDescending(d => d.ActivityPercent).FirstOrDefault();
+        var cores = m.CoreUsage.Length == 0 ? null : m.CoreUsage.Select(c => float.IsFinite(c) ? Math.Round(c) : 0).ToArray();
         var snapshot = new DisplaySnapshot(
             (at ?? DateTimeOffset.UtcNow).ToUnixTimeMilliseconds(),
-            new DisplayCpu(Round(m.CpuUsage), m.CpuFrequencyGhz > 0 ? Math.Round(m.CpuFrequencyGhz, 2) : null, Known(m.CpuTemperature)),
+            new DisplayCpu(Round(m.CpuUsage), m.CpuFrequencyGhz > 0 ? Math.Round(m.CpuFrequencyGhz, 2) : null, Known(m.CpuTemperature),
+                Known(m.CpuSystem), cores, cpuName?.Invoke() is { Length: > 0 } name ? name : null),
             new DisplayGpu(Round(m.GpuUsage), Known(m.GpuTemperature), m.GpuVramUsedBytes > 0 ? Math.Round(m.GpuVramUsedBytes / Gb, 2) : null, gpuName ?? ""),
-            new DisplayRam(Round(m.RamPercent), Math.Round(m.RamUsedBytes / Gb, 2), Math.Round(m.RamTotalBytes / Gb, 2)),
+            new DisplayRam(Round(m.RamPercent), Math.Round(m.RamUsedBytes / Gb, 2), Math.Round(m.RamTotalBytes / Gb, 2),
+                m.CommitPercent > 0 && float.IsFinite(m.CommitPercent) ? Math.Round(m.CommitPercent, 1) : null,
+                m.CachedBytes > 0 ? Math.Round(m.CachedBytes / Gb, 1) : null),
             new DisplayNet(Math.Round(m.NetDownKbps * 1024d), Math.Round(m.NetUpKbps * 1024d), m.NetAdapterName ?? ""),
             disk == null ? null : new DisplayDisk(disk.Name, Round(disk.ActivityPercent), Math.Round(disk.FreeBytes / Gb, 1)),
             m.HasBattery ? new DisplayBattery(m.BatteryPercent, m.BatteryCharging, m.BatteryMinutesLeft >= 0 ? m.BatteryMinutesLeft : null) : null,
             m.Sensors.Where(s => double.IsFinite(s.Value)).Select(s => new DisplaySensor(s.Label, Math.Round(s.Value, 1), s.Unit)).ToArray(),
-            Hot(m, disk, rules));
+            Hot(m, disk, rules),
+            uptime == null ? null : (long)uptime().TotalSeconds);
         return snapshot;
     }
 

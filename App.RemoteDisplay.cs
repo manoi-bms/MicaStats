@@ -39,14 +39,16 @@ public partial class App
     private void OnRemoteDisplayMetrics()
     {
         if (RemoteDisplay is not { } host || m_history?.Latest is not { } metrics || _remoteDisplayConfig == null) return;
-        string gpu = _remoteDisplayConfig.GpuAdapter is { Length: > 0 } name && name != "Auto" ? name : "GPU";
+        // "Auto" and "Default" are settings, not names; the adapter Windows reports reads better.
+        string gpu = _remoteDisplayConfig.GpuAdapter is { Length: > 0 } name && name is not ("Auto" or "Default") ? name
+            : SystemInfoProvider.IsResolved ? SystemInfoProvider.Current.GpuName : "GPU";
         try { host.Publish(metrics, s_alerts?.Rules ?? Array.Empty<AlertRule>(), gpu); }
         catch (Exception) { /* One bad tick is skipped; it never reaches the dispatcher. */ }
     }
 
     private void OnRemoteDisplayAlert(AlertEvent alert) => RemoteDisplay?.PublishAlert(alert);
 
-    /// <summary>Samples processes only while a tablet that shows them is connected.</summary>
+    /// <summary>Samples processes only while a device that shows them is connected.</summary>
     private void UpdateRemoteDisplaySampler()
     {
         bool wanted = RemoteDisplay?.AnyWantsProcesses == true;

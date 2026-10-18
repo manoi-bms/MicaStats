@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val tablet = app.resources.configuration.smallestScreenWidthDp >= 600
     private val store = KeystoreCredentialStore(app)
-    val connection = DisplayConnection(viewModelScope, TlsOpener(), store, deviceName(), wantsProcesses = tablet)
+    val connection = DisplayConnection(viewModelScope, TlsOpener(), store, deviceName(), wantsProcesses = true)
     val discovery = Discovery(app, viewModelScope)
 
     private val _picking = MutableStateFlow(true)

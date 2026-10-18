@@ -43,7 +43,6 @@
     <string name="check_code_title">รหัสตรวจสอบ</string>
     <string name="check_code_hint">การแจ้งเตือนบนพีซีต้องแสดงรหัสเดียวกัน หากไม่ตรง อย่าจับคู่</string>
     <string name="menu">เมนู</string>
-    <string name="hot">ร้อน</string>
     <string name="battery_charging">กำลังชาร์จ</string>
     <string name="battery_full">เต็ม</string>
     <string name="battery_on_battery">ใช้แบตเตอรี่</string>
@@ -64,4 +63,11 @@
     <string name="stat_adapter">อะแดปเตอร์</string>
     <string name="stat_free">พื้นที่ว่าง</string>
     <string name="stat_status">สถานะ</string>
+    <string name="stat_user">ผู้ใช้</string>
+    <string name="stat_system">ระบบ</string>
+    <string name="stat_commit">คอมมิต</string>
+    <string name="stat_cached">แคช</string>
+    <string name="stat_load">โหลด</string>
+    <string name="uptime">เปิดมา %1$s</string>
+    <string name="stat_available">ว่าง</string>
 </resources>

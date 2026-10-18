@@ -54,6 +54,27 @@ public sealed class RemoteDisplayProtocolTests
     }
 
     [Fact]
+    public void panel_details_are_sent_when_known()
+    {
+        var metrics = Metrics();
+        metrics.CpuSystem = 5.44f;
+        metrics.CoreUsage = [10.4f, 80.6f];
+        metrics.CommitPercent = 48.24f;
+        metrics.CachedBytes = 9UL << 30;
+        var builder = new DisplaySnapshotBuilder(() => "AMD Ryzen AI 9", () => TimeSpan.FromMinutes(72));
+
+        var json = Json(builder.Build(metrics, [], ""));
+
+        var cpu = json.GetProperty("cpu");
+        Assert.Equal(5.4, cpu.GetProperty("system").GetDouble());
+        Assert.Equal([10d, 81d], cpu.GetProperty("cores").EnumerateArray().Select(c => c.GetDouble()));
+        Assert.Equal("AMD Ryzen AI 9", cpu.GetProperty("name").GetString());
+        Assert.Equal(48.2, json.GetProperty("ram").GetProperty("commitPct").GetDouble());
+        Assert.Equal(9, json.GetProperty("ram").GetProperty("cachedGb").GetDouble());
+        Assert.Equal(4320, json.GetProperty("uptimeS").GetInt64());
+    }
+
+    [Fact]
     public void hot_lists_tiles_over_their_enabled_rule()
     {
         var metrics = Metrics();

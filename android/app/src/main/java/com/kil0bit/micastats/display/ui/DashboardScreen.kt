@@ -65,6 +65,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.kil0bit.micastats.display.R
+import com.kil0bit.micastats.display.protocol.Proc
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.kil0bit.micastats.display.net.AlertNote
 import com.kil0bit.micastats.display.net.Via
 import kotlinx.coroutines.delay
@@ -74,9 +79,11 @@ import java.util.Date
 @Composable
 fun DashboardScreen(
     pcName: String,
+    subtitle: String,
     via: Via,
     stale: Boolean,
     tiles: List<TileModel>,
+    processes: List<Proc>,
     alert: AlertNote?,
     tablet: Boolean,
     onChoosePc: () -> Unit,
@@ -85,28 +92,93 @@ fun DashboardScreen(
 ) {
     KeepScreenOnAndImmersive()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val columns = when {
-        !landscape -> 2
-        tablet -> 4
-        else -> 3
-    }
+    val byKind = tiles.associateBy { it.kind }
     Column(
         Modifier
             .fillMaxSize()
-            .background(Palette.Screen)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Header(pcName, via, stale, onChoosePc, onForget)
+        Header(pcName, subtitle, via, stale, onChoosePc, onForget)
         val hotTitle = tiles.firstOrNull { it.hot }?.let { tileTitle(it.kind) }
         if (alert != null || hotTitle != null) {
             AlertBar(alert?.let { "${it.label} — ${it.detail}" } ?: stringResource(R.string.over_threshold, hotTitle!!))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            tiles.chunked(columns).forEach { row ->
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { tile -> Tile(tile, Modifier.weight(1f).fillMaxHeight()) { onOpen(tile.kind) } }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        val gap = Arrangement.spacedBy(8.dp)
+        // Like the iStat Menus dropdown: one rich CPU card, and the other readings around it.
+        if (landscape) {
+            Row(Modifier.weight(1f), horizontalArrangement = gap) {
+                byKind[TileKind.Cpu]?.let { CpuCard(it, processes, Modifier.weight(1.3f).fillMaxHeight(), onOpen) }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = gap) {
+                    byKind[TileKind.Ram]?.let { MemoryCard(it, Modifier.weight(1f).fillMaxWidth(), onOpen) }
+                    byKind[TileKind.Network]?.let { NetworkCard(it, Modifier.weight(1f).fillMaxWidth(), onOpen) }
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = gap) {
+                    byKind[TileKind.Gpu]?.let { GpuCard(it, Modifier.weight(1f).fillMaxWidth(), onOpen) }
+                    byKind[TileKind.Disk]?.let { DiskCard(it, byKind[TileKind.Battery], Modifier.weight(1f).fillMaxWidth(), onOpen) }
+                }
+                if (tablet) byKind[TileKind.Sensors]?.let { SensorsCard(it, Modifier.weight(0.9f).fillMaxHeight(), onOpen) }
+            }
+        } else {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = gap) {
+                byKind[TileKind.Cpu]?.let { CpuCard(it, processes, Modifier.fillMaxWidth().height(330.dp), onOpen) }
+                Row(Modifier.height(160.dp), horizontalArrangement = gap) {
+                    byKind[TileKind.Ram]?.let { MemoryCard(it, Modifier.weight(1f).fillMaxHeight(), onOpen) }
+                    byKind[TileKind.Gpu]?.let { GpuCard(it, Modifier.weight(1f).fillMaxHeight(), onOpen) }
+                }
+                Row(Modifier.height(160.dp), horizontalArrangement = gap) {
+                    byKind[TileKind.Network]?.let { NetworkCard(it, Modifier.weight(1f).fillMaxHeight(), onOpen) }
+                    byKind[TileKind.Disk]?.let { DiskCard(it, byKind[TileKind.Battery], Modifier.weight(1f).fillMaxHeight(), onOpen) }
+                }
+                if (tablet) byKind[TileKind.Sensors]?.let { SensorsCard(it, Modifier.fillMaxWidth().height(200.dp), onOpen) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CpuCard(tile: TileModel, processes: List<Proc>, modifier: Modifier, onOpen: (TileKind) -> Unit) {
+    val accent = TileKind.Cpu.accent()
+    PanelCard(tileTitle(TileKind.Cpu), Glyphs.Cpu, accent, AnnotatedString("${tile.value} · ${tile.detail}"), tile.hot, modifier,
+        onClick = { onOpen(TileKind.Cpu) }) {
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth().height(72.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlowRing(tile.percent ?: 0.0, accent, tile.value, "", 72.dp)
+            Spacer(Modifier.width(10.dp))
+            BarGraph(tile.series, accent, Modifier.weight(1f).fillMaxHeight(), stacked = tile.secondary)
+        }
+        if (tile.stats.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                tile.stats.forEach { LegendItem(if (it.kind == StatKind.System) Palette.Red else accent.bright, statName(it.kind), it.value) }
+            }
+        }
+        if (tile.cores.isNotEmpty()) {
+            Spacer(Modifier.height(7.dp))
+            CoreRings(tile.cores, accent)
+        }
+        if (processes.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(tileTitle(TileKind.Processes).uppercase(), color = Palette.Muted, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            Spacer(Modifier.height(3.dp))
+            ProcessList(processes.take(5), accent, Modifier.weight(1f).clipToBounds())
+        }
+    }
+}
+
+@Composable
+private fun MemoryCard(tile: TileModel, modifier: Modifier, onOpen: (TileKind) -> Unit) {
+    val accent = TileKind.Ram.accent()
+    PanelCard(tileTitle(TileKind.Ram), Glyphs.Memory, accent, AnnotatedString(tile.value), tile.hot, modifier, onClick = { onOpen(TileKind.Ram) }) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val ring = minOf(maxHeight, maxWidth * 0.25f, 72.dp)
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                tile.rings.forEachIndexed { i, r ->
+                    GlowRing(r.percent, if (i == 0) accent else TileKind.Cpu.accent(), r.text, statName(r.kind), ring)
+                    Spacer(Modifier.width(4.dp))
+                }
+                Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    tile.stats.forEach { StatLine(statName(it.kind), it.value) }
                 }
             }
         }
@@ -114,7 +186,92 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun Header(pcName: String, via: Via, stale: Boolean, onChoosePc: () -> Unit, onForget: () -> Unit) {
+private fun GpuCard(tile: TileModel, modifier: Modifier, onOpen: (TileKind) -> Unit) {
+    val accent = TileKind.Gpu.accent()
+    PanelCard(tileTitle(TileKind.Gpu), Glyphs.Gpu, accent, AnnotatedString("${tile.value} · ${tile.detail.substringBefore(" · ")}"), tile.hot, modifier,
+        onClick = { onOpen(TileKind.Gpu) }) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val ring = minOf(maxHeight, maxWidth * 0.3f, 72.dp)
+            val rings = if (maxWidth > 320.dp) tile.rings else tile.rings.take(1)
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                rings.forEachIndexed { i, r ->
+                    GlowRing(r.percent, if (i == 0) accent else TileKind.Disk.accent(), r.text, statName(r.kind), ring)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    BarGraph(tile.series, accent, Modifier.weight(1f).fillMaxWidth().padding(vertical = 4.dp), bars = 40)
+                    if (tile.label.isNotEmpty()) {
+                        Text(tile.label, color = Palette.Faint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    tile.stats.forEach { StatLine(statName(it.kind), it.value) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NetworkCard(tile: TileModel, modifier: Modifier, onOpen: (TileKind) -> Unit) {
+    val accent = TileKind.Network.accent()
+    // Download in the header like the other readings; upload, in red, under its half of the graph.
+    PanelCard(tileTitle(TileKind.Network), Glyphs.Network, accent, AnnotatedString(tile.value), false, modifier, onClick = { onOpen(TileKind.Network) }) {
+        MirrorGraph(tile.secondary, tile.series, accent, Modifier.weight(1f).fillMaxWidth().padding(vertical = 5.dp), bars = 50)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tile.detail, color = Palette.Red, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Spacer(Modifier.weight(1f).width(8.dp))
+            Text(tile.label, color = Palette.Faint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun DiskCard(disk: TileModel, battery: TileModel?, modifier: Modifier, onOpen: (TileKind) -> Unit) {
+    val accent = TileKind.Disk.accent()
+    val title = listOf(tileTitle(TileKind.Disk), disk.label).filter { it.isNotEmpty() }.joinToString(" ")
+    PanelCard(title, Glyphs.Disk, accent, AnnotatedString(disk.value), disk.hot, modifier, onClick = { onOpen(TileKind.Disk) }) {
+        BarGraph(disk.series, accent, Modifier.weight(1f).fillMaxWidth().padding(vertical = 5.dp), bars = 50)
+        Text(disk.detail, color = Palette.Muted, fontSize = 10.5.sp, maxLines = 1)
+        if (battery != null) {
+            Spacer(Modifier.height(6.dp))
+            val lime = TileKind.Battery.accent()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (battery.battery == BatteryNote.Charging) Glyphs.Bolt else Glyphs.Battery, null,
+                    tint = if (battery.hot) Palette.Amber else lime.bright, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(tileTitle(TileKind.Battery).uppercase(), color = Palette.Muted, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
+                    modifier = Modifier.weight(1f))
+                Text(listOf(battery.value, batteryNote(battery.battery)).filter { it.isNotEmpty() }.joinToString(" · "),
+                    color = if (battery.hot) Palette.Amber else lime.bright, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            Spacer(Modifier.height(4.dp))
+            BatteryBar(battery.percent?.toInt() ?: 0, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun SensorsCard(tile: TileModel, modifier: Modifier, onOpen: (TileKind) -> Unit) {
+    val accent = TileKind.Sensors.accent()
+    PanelCard(tileTitle(TileKind.Sensors), Glyphs.Sensors, accent, AnnotatedString(tile.value), false, modifier, onClick = { onOpen(TileKind.Sensors) }) {
+        Spacer(Modifier.height(6.dp))
+        Column(Modifier.weight(1f).clipToBounds(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            tile.lines.forEach { line ->
+                StatLine(line.substringBeforeLast("  "), line.substringAfterLast("  "))
+            }
+        }
+    }
+}
+
+@Composable
+private fun batteryNote(note: BatteryNote): String = when (note) {
+    BatteryNote.Charging -> stringResource(R.string.battery_charging)
+    BatteryNote.Full -> stringResource(R.string.battery_full)
+    BatteryNote.OnBattery -> stringResource(R.string.battery_on_battery)
+    BatteryNote.None -> ""
+}
+
+@Composable
+private fun Header(pcName: String, subtitle: String, via: Via, stale: Boolean, onChoosePc: () -> Unit, onForget: () -> Unit) {
     var now by remember { mutableStateOf(Date()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -136,7 +293,7 @@ private fun Header(pcName: String, via: Via, stale: Boolean, onChoosePc: () -> U
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(pcName, color = Palette.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("MicaStats", color = Palette.Faint, fontSize = 11.sp, letterSpacing = 0.6.sp)
+            Text(subtitle.ifEmpty { "MicaStats" }, color = Palette.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ConnectionPill(via, stale)
         Spacer(Modifier.width(12.dp))
@@ -213,156 +370,6 @@ private fun tileTitle(kind: TileKind): String = stringResource(
         TileKind.Sensors -> R.string.tile_sensors
     },
 )
-
-private fun TileKind.look(): Pair<Color, ImageVector> = when (this) {
-    TileKind.Cpu -> Palette.Cpu to Glyphs.Cpu
-    TileKind.Gpu -> Palette.Gpu to Glyphs.Gpu
-    TileKind.Ram -> Palette.Memory to Glyphs.Memory
-    TileKind.Network -> Palette.Network to Glyphs.Network
-    TileKind.Disk -> Palette.Disk to Glyphs.Disk
-    TileKind.Battery -> Palette.Battery to Glyphs.Battery
-    TileKind.Processes -> Palette.Processes to Glyphs.Processes
-    TileKind.Sensors -> Palette.Sensors to Glyphs.Sensors
-}
-
-@Composable
-private fun Tile(tile: TileModel, modifier: Modifier, onOpen: () -> Unit) {
-    val (base, glyph) = tile.kind.look()
-    val color = if (tile.hot) Palette.Amber else base
-    val shape = RoundedCornerShape(18.dp)
-    BoxWithConstraints(
-        modifier
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(Palette.TileHigh, Palette.Tile)))
-            .border(1.dp, if (tile.hot) Palette.Amber.copy(alpha = 0.6f) else Palette.Outline, shape)
-            .clickable(onClick = onOpen),
-    ) {
-        val big = (maxHeight.value * 0.25f).coerceIn(28f, 76f)
-        Column(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(26.dp)
-                            .clip(CircleShape)
-                            .background(color.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(glyph, null, tint = color, modifier = Modifier.size(15.dp))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(tileTitle(tile.kind).uppercase(), color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 1.sp, maxLines = 1)
-                    Spacer(Modifier.weight(1f))
-                    if (tile.hot) {
-                        Text(
-                            stringResource(R.string.hot), color = Palette.Background, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clip(RoundedCornerShape(50)).background(Palette.Amber).padding(horizontal = 7.dp, vertical = 2.dp),
-                        )
-                    } else if (tile.label.isNotEmpty()) {
-                        Text(tile.label, color = Palette.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
-                if (tile.lines.isNotEmpty()) {
-                    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        tile.lines.forEach { line ->
-                            Text(line, color = Palette.Ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
-                        BigValue(tile.value, big, if (tile.hot) Palette.Amber else Palette.Ink)
-                        Spacer(Modifier.weight(1f))
-                        tile.percent?.let { Gauge(it, color, Modifier.width(64.dp).padding(bottom = (big * 0.3f).dp)) }
-                    }
-                    DetailLine(tile)
-                }
-            }
-            if (tile.lines.isEmpty()) {
-                // The last minute along the bottom edge, below the numbers so lines never cross text.
-                Sparkline(tile.series, color, percent = tile.kind != TileKind.Network,
-                    modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 2.dp))
-            }
-        }
-    }
-}
-
-/** "42%" as a large 42 with a smaller %, "↓ 12.4 MB/s" as a large 12.4 with a smaller unit. */
-@Composable
-private fun BigValue(value: String, size: Float, color: Color) {
-    val match = Regex("""^([↓↑]\s)?([\d.,—]+)(.*)$""").find(value)
-    val text = buildAnnotatedString {
-        if (match == null) {
-            append(value)
-        } else {
-            val (arrow, number, unit) = match.destructured
-            if (arrow.isNotEmpty()) withStyle(SpanStyle(fontSize = (size * 0.55f).sp, color = Palette.Muted)) { append(arrow) }
-            append(number)
-            withStyle(SpanStyle(fontSize = (size * 0.5f).sp, fontWeight = FontWeight.Medium, color = Palette.Muted)) { append(unit) }
-        }
-    }
-    Text(text, color = color, fontSize = size.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, letterSpacing = (-0.5).sp)
-}
-
-@Composable
-private fun Gauge(percent: Double, color: Color, modifier: Modifier) {
-    val shown by animateFloatAsState((percent / 100.0).toFloat().coerceIn(0f, 1f), tween(600), label = "gauge")
-    Canvas(modifier.height(4.dp)) {
-        val radius = CornerRadius(size.height / 2, size.height / 2)
-        drawRoundRect(Palette.Outline, cornerRadius = radius)
-        drawRoundRect(color, size = size.copy(width = size.width * shown), cornerRadius = radius)
-    }
-}
-
-@Composable
-private fun DetailLine(tile: TileModel) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (tile.battery == BatteryNote.Charging) {
-            Icon(Glyphs.Bolt, null, tint = Palette.Battery, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(4.dp))
-        }
-        val note = when (tile.battery) {
-            BatteryNote.Charging -> stringResource(R.string.battery_charging)
-            BatteryNote.Full -> stringResource(R.string.battery_full)
-            BatteryNote.OnBattery -> stringResource(R.string.battery_on_battery)
-            BatteryNote.None -> ""
-        }
-        Text(listOf(note, tile.detail).filter { it.isNotEmpty() }.joinToString(" · "),
-            color = Palette.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** The last minute as a smooth line over a soft fill; percentages use a fixed 0–100 scale. */
-@Composable
-private fun Sparkline(series: List<Double>, color: Color, percent: Boolean, modifier: Modifier) {
-    Canvas(modifier) {
-        if (series.size < 2 || size.height <= 0f) return@Canvas
-        val top = if (percent) 100.0 else (series.maxOrNull() ?: 1.0).coerceAtLeast(1.0)
-        val step = size.width / (series.size - 1)
-        fun point(i: Int) = Offset(i * step, size.height - (series[i].coerceIn(0.0, top) / top * size.height).toFloat())
-        val line = Path().apply {
-            moveTo(point(0).x, point(0).y)
-            for (i in 1 until series.size) {
-                val a = point(i - 1)
-                val b = point(i)
-                val mid = (a.x + b.x) / 2
-                cubicTo(mid, a.y, mid, b.y, b.x, b.y)
-            }
-        }
-        val fill = Path().apply {
-            addPath(line)
-            lineTo(size.width, size.height)
-            lineTo(0f, size.height)
-            close()
-        }
-        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.28f), color.copy(alpha = 0f))))
-        drawPath(line, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
-        val last = point(series.lastIndex)
-        drawCircle(color.copy(alpha = 0.25f), radius = 6.dp.toPx(), center = last)
-        drawCircle(color, radius = 3.dp.toPx(), center = last)
-    }
-}
 
 /** The dashboard keeps the screen on and hides the system bars; both end when it leaves. */
 @Composable

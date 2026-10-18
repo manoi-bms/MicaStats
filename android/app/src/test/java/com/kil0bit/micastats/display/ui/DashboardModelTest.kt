@@ -94,4 +94,46 @@ class DashboardModelTest {
         assertEquals(listOf(10.0, 20.0, 30.0), tiles.first { it.kind == TileKind.Cpu }.series)
         assertEquals("↓ 11.8 MB/s", tiles.first { it.kind == TileKind.Network }.value)
     }
+    @Test
+    fun cpu_tile_splits_user_and_system_and_lists_cores() {
+        val s = snapshot().copy(cpu = Cpu(24.0, system = 5.0, cores = listOf(10.0, 80.0)))
+        val history = listOf(1.0, 2.0).map { snapshot().copy(cpu = Cpu(20.0, system = it)) }
+
+        val cpu = DashboardModel.tiles(s, history, tablet = false, processes = emptyList()).first { it.kind == TileKind.Cpu }
+
+        assertEquals("19%", cpu.stats.first { it.kind == StatKind.User }.value)
+        assertEquals("5%", cpu.stats.first { it.kind == StatKind.System }.value)
+        assertEquals(listOf(1.0, 2.0), cpu.secondary)
+        assertEquals(listOf(10.0, 80.0), cpu.cores)
+    }
+
+    @Test
+    fun memory_tile_has_used_and_commit_rings() {
+        val s = snapshot().copy(ram = Ram(63.0, 20.1, 32.0, commitPct = 48.0, cachedGb = 9.0))
+
+        val ram = DashboardModel.tiles(s, emptyList(), tablet = false, processes = emptyList()).first { it.kind == TileKind.Ram }
+
+        assertEquals(listOf(StatKind.Used to 63.0, StatKind.Commit to 48.0), ram.rings.map { it.kind to it.percent })
+        assertEquals("20.1 GB", ram.stats.first { it.kind == StatKind.Used }.value)
+        assertEquals("11.9 GB", ram.stats.first { it.kind == StatKind.Available }.value)
+        assertEquals("9.0 GB", ram.stats.first { it.kind == StatKind.Cached }.value)
+    }
+
+    @Test
+    fun network_tile_carries_upload_history() {
+        val history = listOf(100.0, 300.0).map { snapshot().copy(net = Net(5.0, it, "Wi-Fi")) }
+
+        val net = DashboardModel.tiles(snapshot(), history, tablet = false, processes = emptyList()).first { it.kind == TileKind.Network }
+
+        assertEquals(listOf(100.0, 300.0), net.secondary)
+    }
+
+    @Test
+    fun uptime_reads_short() {
+        assertEquals("1h 12m", DashboardModel.uptime(4320))
+        assertEquals("1d 1h", DashboardModel.uptime(90_000))
+        assertEquals("5m", DashboardModel.uptime(300))
+        assertEquals("840 MB", DashboardModel.memory(840.0))
+        assertEquals("1.2 GB", DashboardModel.memory(1228.8))
+    }
 }

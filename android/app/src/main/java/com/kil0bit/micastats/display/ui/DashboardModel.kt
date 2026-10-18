@@ -27,6 +27,13 @@ data class TileModel(
     val battery: BatteryNote = BatteryNote.None,
     /** The firmware's "System" temperature, shown on the CPU tile when the CPU's own is unknown. */
     val systemTempC: Double? = null,
+    /** A second series drawn with the first: kernel time on CPU, upload on network. */
+    val secondary: List<Double> = emptyList(),
+    /** Each logical core's load now, for the CPU card's core rings. */
+    val cores: List<Double> = emptyList(),
+    val rings: List<Ring> = emptyList(),
+    /** Named readings listed in the card, like iStat's legend rows. */
+    val stats: List<Stat> = emptyList(),
 )
 
 object DashboardModel {
@@ -43,14 +50,33 @@ object DashboardModel {
         val tiles = mutableListOf(
             TileModel(TileKind.Cpu, pct(s.cpu.usage),
                 listOf(s.cpu.ghz?.let { "%.1f GHz".f(it) } ?: "$DASH GHz", cpuTemp).joinToString(" · "),
-                history.map { it.cpu.usage }, "cpu" in hot, percent = s.cpu.usage, systemTempC = system),
+                history.map { it.cpu.usage }, "cpu" in hot, percent = s.cpu.usage, systemTempC = system,
+                secondary = if (s.cpu.system != null) history.map { it.cpu.system ?: 0.0 } else emptyList(),
+                cores = s.cpu.cores,
+                stats = s.cpu.system?.let { sys ->
+                    listOf(Stat(StatKind.User, pct((s.cpu.usage - sys).coerceAtLeast(0.0))), Stat(StatKind.System, pct(sys)))
+                } ?: emptyList()),
             TileModel(TileKind.Gpu, pct(s.gpu.usage),
                 listOf(s.gpu.tempC?.let { "%.0f°C".f(it) } ?: "$DASH°C", s.gpu.vramGb?.let { "%.1f GB".f(it) } ?: "$DASH GB").joinToString(" · "),
-                history.map { it.gpu.usage }, "gpu" in hot, label = gpuLabel(s.gpu.name), percent = s.gpu.usage),
+                history.map { it.gpu.usage }, "gpu" in hot, label = gpuLabel(s.gpu.name), percent = s.gpu.usage,
+                rings = listOfNotNull(
+                    Ring(StatKind.Load, s.gpu.usage, pct(s.gpu.usage)),
+                    s.gpu.tempC?.let { Ring(StatKind.Temperature, it.coerceIn(0.0, 100.0), "%.0f°".f(it)) },
+                ),
+                stats = listOf(Stat(StatKind.Video, s.gpu.vramGb?.let { "%.1f GB".f(it) } ?: DASH))),
             TileModel(TileKind.Ram, pct(s.ram.pct), "%.1f / %.0f GB".f(s.ram.usedGb, s.ram.totalGb),
-                history.map { it.ram.pct }, "ram" in hot, percent = s.ram.pct),
+                history.map { it.ram.pct }, "ram" in hot, percent = s.ram.pct,
+                rings = listOfNotNull(
+                    Ring(StatKind.Used, s.ram.pct, pct(s.ram.pct)),
+                    s.ram.commitPct?.let { Ring(StatKind.Commit, it, pct(it)) },
+                ),
+                stats = listOfNotNull(
+                    Stat(StatKind.Used, "%.1f GB".f(s.ram.usedGb)),
+                    Stat(StatKind.Available, "%.1f GB".f((s.ram.totalGb - s.ram.usedGb).coerceAtLeast(0.0))),
+                    s.ram.cachedGb?.let { Stat(StatKind.Cached, "%.1f GB".f(it)) },
+                )),
             TileModel(TileKind.Network, "↓ " + rate(s.net.downBps), "↑ " + rate(s.net.upBps),
-                history.map { it.net.downBps }, label = s.net.adapter),
+                history.map { it.net.downBps }, label = s.net.adapter, secondary = history.map { it.net.upBps }),
             s.disk?.let {
                 TileModel(TileKind.Disk, pct(it.activity), "%.0f GB free".f(it.freeGb), history.mapNotNull { h -> h.disk?.activity },
                     "disk" in hot, label = diskLabel(it.name), percent = it.activity)
@@ -80,6 +106,21 @@ object DashboardModel {
     }
 
     private fun pct(value: Double) = "%.0f%%".f(value)
+
+    /** A process's memory as "840 MB" or "1.2 GB". */
+    fun memory(mb: Double): String = if (mb >= 1024) "%.1f GB".f(mb / 1024) else "%.0f MB".f(mb)
+
+    /** "1d 4h", "1h 12m" or "5m": how long the PC has been up, in the fewest words. */
+    fun uptime(seconds: Long): String {
+        val minutes = seconds / 60
+        val hours = minutes / 60
+        val days = hours / 24
+        return when {
+            days > 0 -> "${days}d ${hours % 24}h"
+            hours > 0 -> "${hours}h ${minutes % 60}m"
+            else -> "${minutes}m"
+        }
+    }
 
     /** "Default" or "Auto" is a setting, not a GPU name; say nothing rather than that. */
     private fun gpuLabel(name: String) = name.takeUnless { it.isBlank() || it.equals("Default", true) || it.equals("Auto", true) || it == "GPU" } ?: ""

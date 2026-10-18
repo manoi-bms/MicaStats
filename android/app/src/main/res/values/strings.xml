@@ -44,7 +44,6 @@
     <string name="check_code_title">CHECK CODE</string>
     <string name="check_code_hint">The notice on the PC must show the same code. If it does not, do not pair.</string>
     <string name="menu">Menu</string>
-    <string name="hot">HOT</string>
     <string name="battery_charging">Charging</string>
     <string name="battery_full">Full</string>
     <string name="battery_on_battery">On battery</string>
@@ -65,4 +64,11 @@
     <string name="stat_adapter">Adapter</string>
     <string name="stat_free">Free space</string>
     <string name="stat_status">Status</string>
+    <string name="stat_user">User</string>
+    <string name="stat_system">System</string>
+    <string name="stat_commit">Commit</string>
+    <string name="stat_cached">Cached</string>
+    <string name="stat_load">Load</string>
+    <string name="uptime">up %1$s</string>
+    <string name="stat_available">Free</string>
 </resources>

@@ -54,6 +54,17 @@ public sealed class RemoteDisplayAdbTests
     }
 
     [Fact]
+    public async Task phone_side_port_stays_the_default_when_the_pc_port_changes()
+    {
+        var adb = new FakeAdb { Devices = Header + Oppo };
+        using var bridge = new AdbBridge(() => @"C:\sdk\adb.exe", adb, 50000);
+
+        await bridge.PollOnceAsync(CancellationToken.None);
+
+        Assert.Contains("-s ZTFYDAOZUSSCH6SO reverse tcp:47615 tcp:50000", adb.Calls);
+    }
+
+    [Fact]
     public async Task replugged_phone_gets_reverse_again()
     {
         var adb = new FakeAdb { Devices = Header + Oppo };
@@ -63,6 +74,21 @@ public sealed class RemoteDisplayAdbTests
         adb.Devices = Header;
         await bridge.PollOnceAsync(CancellationToken.None);
         Assert.Empty(bridge.Phones);
+        adb.Devices = Header + Oppo;
+        await bridge.PollOnceAsync(CancellationToken.None);
+
+        Assert.Equal(2, adb.Reverses("ZTFYDAOZUSSCH6SO"));
+    }
+
+    [Fact]
+    public async Task phone_that_went_offline_is_reversed_again_when_back()
+    {
+        var adb = new FakeAdb { Devices = Header + Oppo };
+        using var bridge = Bridge(adb);
+
+        await bridge.PollOnceAsync(CancellationToken.None);
+        adb.Devices = Header + Oppo.Replace("       device ", "       offline ");
+        await bridge.PollOnceAsync(CancellationToken.None);
         adb.Devices = Header + Oppo;
         await bridge.PollOnceAsync(CancellationToken.None);
 

@@ -77,6 +77,20 @@ public sealed class RemoteDisplayDiscoveryTests
     }
 
     [Fact]
+    public void a_removed_network_handler_is_not_called_again()
+    {
+        using var network = new SystemNetworkChanges();
+        int calls = 0;
+        EventHandler handler = (_, _) => calls++;
+        network.Changed += handler;
+        network.RaiseForTest();
+        network.Changed -= handler;
+        network.RaiseForTest();
+
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
     public void mdns_txt_contains_id_name_version()
     {
         var txt = MdnsRegistration.Txt("pc-1", "Laptop");

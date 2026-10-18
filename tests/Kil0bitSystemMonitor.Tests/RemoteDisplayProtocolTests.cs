@@ -65,6 +65,22 @@ public sealed class RemoteDisplayProtocolTests
     }
 
     [Fact]
+    public void non_finite_readings_do_not_break_the_snapshot()
+    {
+        var metrics = Metrics();
+        metrics.CpuUsage = float.NaN;
+        metrics.GpuTemperature = float.PositiveInfinity;
+        metrics.Sensors = [new("s1", "Broken", Kil0bitSystemMonitor.Services.Sensors.SensorCategory.Temperature, double.NaN, "°C", "test"),
+                           new("s2", "Good", Kil0bitSystemMonitor.Services.Sensors.SensorCategory.Temperature, 55, "°C", "test")];
+
+        var json = Json(new DisplaySnapshotBuilder().Build(metrics, [CpuOver90], "GPU"));
+
+        Assert.Equal(0, json.GetProperty("cpu").GetProperty("usage").GetDouble());
+        Assert.False(json.GetProperty("gpu").TryGetProperty("tempC", out _));
+        Assert.Equal(1, json.GetProperty("sensors").GetArrayLength());
+    }
+
+    [Fact]
     public void decode_rejects_lines_over_16KB_and_non_objects()
     {
         Assert.True(DisplayProtocol.TryDecode(Encoding.UTF8.GetBytes("{\"type\":\"hello\"}"), out var hello));

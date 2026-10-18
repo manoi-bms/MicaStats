@@ -22,6 +22,9 @@ public sealed record RemoteDisplayHostServices(
     IPAddress Bind,
     string PcName)
 {
+    /// <summary>UDP discovery port; 0 lets the system pick one (tests).</summary>
+    public int ProbePort { get; init; } = DisplayProtocol.ProbePort;
+
     public static RemoteDisplayHostServices Default() => new(
         () => DisplayCertificate.LoadOrCreate(DisplayCertificate.DefaultPath),
         WindowsMdnsService.IsSupported ? new WindowsMdnsService() : null,
@@ -57,6 +60,7 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
     private readonly DisplaySnapshotBuilder _builder = new();
     private readonly SemaphoreSlim _apply = new(1, 1);
     private DisplayServer? _server;
+    private System.Security.Cryptography.X509Certificates.X509Certificate2? _certificate;
     private UdpProbeResponder? _probe;
     private MdnsRegistration? _mdns;
     private AdbBridge? _adb;
@@ -134,28 +138,38 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
     private async Task StartNetworkAsync()
     {
         int port = _config.RemoteDisplayPort;
+        X509Certificate2? certificate = null;
+        DisplayServer? server = null;
         try
         {
-            var certificate = _services.Certificate();
+            certificate = _services.Certificate();
             var options = new DisplayServerOptions(_services.Bind, port, certificate, Trust.PcId, _services.PcName);
-            var server = new DisplayServer(options, Trust, Pairing, _services.Clock);
+            server = new DisplayServer(options, Trust, Pairing, _services.Clock);
             server.Changed += RaiseChanged;
             await server.StartAsync().ConfigureAwait(false);
-            _server = server;
-            _port = port;
-            string fingerprint = DisplayCertificate.Fingerprint(certificate);
-            CheckCode = string.Join(" ", Enumerable.Range(0, 4).Select(i => fingerprint.Substring(i * 4, 4)));
         }
-        catch (SocketException)
+        catch (Exception ex)
         {
-            _error = "Port in use";
+            // Whatever went wrong stays inside this feature: report it, leave nothing half started.
+            if (server != null)
+            {
+                server.Changed -= RaiseChanged;
+                await server.DisposeAsync().ConfigureAwait(false);
+            }
+            certificate?.Dispose();
+            _error = ex is SocketException ? "Port in use" : "Could not prepare the secure connection";
             return;
         }
+        _server = server;
+        _certificate = certificate;
+        _port = port;
+        string fingerprint = DisplayCertificate.Fingerprint(certificate);
+        CheckCode = string.Join(" ", Enumerable.Range(0, 4).Select(i => fingerprint.Substring(i * 4, 4)));
         _error = null;
 
         try
         {
-            _probe = new UdpProbeResponder(port + 1,
+            _probe = new UdpProbeResponder(_services.ProbePort,
                 () => DisplayProtocol.Encode(DisplayProtocol.Here(Trust.PcId, _services.PcName, port)));
             _probe.Start();
         }
@@ -204,6 +218,8 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
             server.Changed -= RaiseChanged;
             await server.DisposeAsync().ConfigureAwait(false);
         }
+        _certificate?.Dispose();
+        _certificate = null;
     }
 
     private Task StopAllAsync() => StopNetworkAsync();
@@ -215,5 +231,6 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
         await _apply.WaitAsync().ConfigureAwait(false);
         try { await StopAllAsync().ConfigureAwait(false); }
         finally { _apply.Release(); }
+        (_services.Network as IDisposable)?.Dispose();
     }
 }

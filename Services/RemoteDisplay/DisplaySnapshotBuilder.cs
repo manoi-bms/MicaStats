@@ -24,7 +24,7 @@ public sealed class DisplaySnapshotBuilder
             new DisplayNet(Math.Round(m.NetDownKbps * 1024d), Math.Round(m.NetUpKbps * 1024d), m.NetAdapterName ?? ""),
             disk == null ? null : new DisplayDisk(disk.Name, Round(disk.ActivityPercent), Math.Round(disk.FreeBytes / Gb, 1)),
             m.HasBattery ? new DisplayBattery(m.BatteryPercent, m.BatteryCharging, m.BatteryMinutesLeft >= 0 ? m.BatteryMinutesLeft : null) : null,
-            m.Sensors.Select(s => new DisplaySensor(s.Label, Math.Round(s.Value, 1), s.Unit)).ToArray(),
+            m.Sensors.Where(s => double.IsFinite(s.Value)).Select(s => new DisplaySensor(s.Label, Math.Round(s.Value, 1), s.Unit)).ToArray(),
             Hot(m, disk, rules));
         return snapshot;
     }
@@ -46,14 +46,14 @@ public sealed class DisplaySnapshotBuilder
                 AlertMetric.BatteryHealth => ("battery", m.BatteryHealthPercent >= 0 ? m.BatteryHealthPercent : null),
                 _ => ("", null),
             };
-            if (reading.Value is not { } value || reading.Tile.Length == 0) continue;
+            if (reading.Value is not { } value || !double.IsFinite(value) || reading.Tile.Length == 0) continue;
             bool crossed = rule.Above ? value >= rule.Threshold : value <= rule.Threshold;
             if (crossed && !hot.Contains(reading.Tile)) hot.Add(reading.Tile);
         }
         return hot.ToArray();
     }
 
-    private static double Round(float value) => Math.Round(value, 1);
+    private static double Round(float value) => float.IsFinite(value) ? Math.Round(value, 1) : 0;
 
-    private static double? Known(float value) => value >= 0 ? Math.Round(value, 1) : null;
+    private static double? Known(float value) => float.IsFinite(value) && value >= 0 ? Math.Round(value, 1) : null;
 }

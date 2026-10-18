@@ -97,10 +97,12 @@ public sealed class AdbBridge : IDisposable
             var (exit, output) = await _runner.RunAsync(adb, "devices -l", CommandTimeout, ct).ConfigureAwait(false);
             if (exit != 0) return;
             var phones = Parse(output);
-            _forwarded.IntersectWith(phones.Select(p => p.Serial));
+            // A phone that went offline or unauthorized (restart, replug) loses its mapping: redo it when back.
+            _forwarded.IntersectWith(phones.Where(p => p.State == AdbState.Authorized).Select(p => p.Serial));
             foreach (var phone in phones.Where(p => p.State == AdbState.Authorized && !_forwarded.Contains(p.Serial)))
             {
-                var (reverseExit, _) = await _runner.RunAsync(adb, $"-s {phone.Serial} reverse tcp:{_port} tcp:{_port}",
+                // The phone dials the default port over USB; adb carries it to whatever port the PC uses.
+                var (reverseExit, _) = await _runner.RunAsync(adb, $"-s {phone.Serial} reverse tcp:{DisplayProtocol.DefaultPort} tcp:{_port}",
                     CommandTimeout, ct).ConfigureAwait(false);
                 if (reverseExit == 0) _forwarded.Add(phone.Serial);
             }

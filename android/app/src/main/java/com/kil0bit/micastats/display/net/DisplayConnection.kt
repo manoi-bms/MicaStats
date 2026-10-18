@@ -7,6 +7,9 @@ import com.kil0bit.micastats.display.protocol.Snapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,12 +76,27 @@ class DisplayConnection(
     /** The link on which this phone sent a pairing code; a token is only accepted there. */
     @Volatile private var codeSentOn: Link? = null
     @Volatile private var lastSnapshotAt = 0L
+    /**
+     * Each connect gets a new generation. An older attempt may still be blocked in a socket call
+     * that cancellation cannot interrupt; when it wakes, it sees it is stale and touches nothing.
+     */
+    @Volatile private var generation = 0
+    private var current: PcTarget? = null
     private var job: Job? = null
     private var ticker: Job? = null
 
     fun connect(target: PcTarget) {
+        val previous = current
         disconnect()
-        job = scope.launch(Dispatchers.IO) { run(target) }
+        // Readings belong to one PC: a different PC starts from an empty dashboard.
+        if (previous == null || previous.pcId != target.pcId || previous.host != target.host || previous.port != target.port) {
+            _snapshot.value = null
+            _history.value = emptyList()
+            _processes.value = emptyList()
+        }
+        current = target
+        val mine = ++generation
+        job = scope.launch(Dispatchers.IO) { run(target, mine) }
         ticker = scope.launch {
             while (isActive) {
                 _stale.value = _state.value !is ConnectionState.Live || now() - lastSnapshotAt > staleAfterMs
@@ -94,6 +112,7 @@ class DisplayConnection(
     }
 
     fun disconnect() {
+        generation++
         job?.cancel()
         ticker?.cancel()
         link?.close()
@@ -102,30 +121,46 @@ class DisplayConnection(
         _state.value = ConnectionState.Idle
     }
 
-    private suspend fun run(target: PcTarget) {
+    /** Sets the state only for the current attempt. */
+    private fun publish(mine: Int, state: ConnectionState) {
+        if (mine == generation) _state.value = state
+    }
+
+    private suspend fun run(target: PcTarget, mine: Int) {
         var failures = 0
-        while (scope.isActive) {
-            _state.value = if (failures == 0) ConnectionState.Connecting(target) else ConnectionState.Reconnecting(target)
+        while (scope.isActive && mine == generation) {
+            publish(mine, if (failures == 0) ConnectionState.Connecting(target) else ConnectionState.Reconnecting(target))
             try {
-                session(target) { failures = 0 }
+                session(target, mine) { failures = 0 }
             } catch (fatal: Fatal) {
-                _state.value = ConnectionState.Failed(target, fatal.reason)
+                publish(mine, ConnectionState.Failed(target, fatal.reason))
                 return
             } catch (e: IOException) {
                 // The PC is asleep, the Wi-Fi changed, or the cable was pulled: try again shortly.
-            } finally {
-                link?.close()
-                link = null
             }
-            _state.value = ConnectionState.Reconnecting(target)
+            if (mine != generation) return
+            publish(mine, ConnectionState.Reconnecting(target))
             delay(backoffMs[failures.coerceAtMost(backoffMs.lastIndex)])
             failures++
         }
     }
 
-    private suspend fun session(target: PcTarget, onLive: () -> Unit) {
-        val opened = runInterruptible { opener.open(target.host, target.port) }
-        link = opened
+    private suspend fun session(target: PcTarget, mine: Int, onLive: () -> Unit) {
+        // Socket connect and handshake ignore interruption, so the open is never cut off halfway:
+        // it finishes, and a stale attempt then closes what it opened.
+        val opened = withContext(NonCancellable) { opener.open(target.host, target.port) }
+        try {
+            if (mine != generation || !currentCoroutineContext().isActive) return
+            link = opened
+            converse(target, mine, opened, onLive)
+        } finally {
+            // This attempt owns its link: close it, and clear the shared field only if it is ours.
+            opened.close()
+            if (link === opened) link = null
+        }
+    }
+
+    private suspend fun converse(target: PcTarget, mine: Int, opened: Link, onLive: () -> Unit) {
         val known = store.byFingerprint(opened.fingerprint)
         // A PC we paired with — by its id or the address we reached it at — that now shows
         // another certificate is not that PC. Discovery only hints at addresses; the pairing decides.
@@ -135,17 +170,18 @@ class DisplayConnection(
         var token = known?.token
         // 64 bits of the certificate fingerprint: the PC notice shows the same.
         val check = opened.fingerprint.take(16).chunked(4).joinToString(" ")
-        while (true) {
+        while (mine == generation) {
             val line = runInterruptible { opened.readLine() } ?: throw IOException("Closed by the PC")
+            if (mine != generation) return
             when (val message = Protocol.decode(line)) {
-                is Incoming.Pairing -> _state.value = when (message.state) {
-                    "waiting" -> ConnectionState.WaitingForOwner(target, check)
-                    "enter-code" -> ConnectionState.EnterCode(target, check)
-                    "wrong-code" -> ConnectionState.EnterCode(target, check, message.attemptsLeft, wrong = true)
+                is Incoming.Pairing -> when (message.state) {
+                    "waiting" -> publish(mine, ConnectionState.WaitingForOwner(target, check))
+                    "enter-code" -> publish(mine, ConnectionState.EnterCode(target, check))
+                    "wrong-code" -> publish(mine, ConnectionState.EnterCode(target, check, message.attemptsLeft, wrong = true))
                     "declined" -> throw Fatal(FailReason.Declined)
                     "expired" -> throw Fatal(FailReason.Expired)
                     "muted" -> throw Fatal(FailReason.Muted)
-                    else -> _state.value
+                    else -> Unit
                 }
                 is Incoming.Paired -> {
                     // Only after this phone typed a code on this very link.
@@ -158,10 +194,13 @@ class DisplayConnection(
                     val existing = store.byPcId(message.pcId)
                     if (known == null && existing != null && existing.fingerprint != opened.fingerprint) throw Fatal(FailReason.IdentityChanged)
                     store.save(SavedPc(message.pcId, message.pcName, opened.fingerprint, pairedToken, target.host, target.port))
-                    _state.value = ConnectionState.Live(target, message.pcName)
+                    // The history that follows replaces what the last session showed.
+                    _history.value = emptyList()
+                    publish(mine, ConnectionState.Live(target, message.pcName))
                     onLive()
                 }
-                is Incoming.History -> _history.value = message.samples.takeLast(60)
+                // History comes in several lines; each adds to the graphs.
+                is Incoming.History -> _history.value = (_history.value + message.samples).takeLast(60)
                 is Incoming.SnapshotMsg -> {
                     lastSnapshotAt = now()
                     _stale.value = false

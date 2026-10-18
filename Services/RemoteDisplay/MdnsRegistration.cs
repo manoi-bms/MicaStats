@@ -20,13 +20,18 @@ public interface INetworkChanges
     event EventHandler? Changed;
 }
 
-public sealed class SystemNetworkChanges : INetworkChanges
+/// <summary>Windows network address changes, re-raised as an ordinary event so handlers can be removed.</summary>
+public sealed class SystemNetworkChanges : INetworkChanges, IDisposable
 {
-    public event EventHandler? Changed
-    {
-        add => NetworkChange.NetworkAddressChanged += new NetworkAddressChangedEventHandler(value!);
-        remove => NetworkChange.NetworkAddressChanged -= new NetworkAddressChangedEventHandler(value!);
-    }
+    public SystemNetworkChanges() => NetworkChange.NetworkAddressChanged += OnAddressChanged;
+
+    public event EventHandler? Changed;
+
+    internal void RaiseForTest() => OnAddressChanged(this, EventArgs.Empty);
+
+    private void OnAddressChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
+
+    public void Dispose() => NetworkChange.NetworkAddressChanged -= OnAddressChanged;
 }
 
 /// <summary>

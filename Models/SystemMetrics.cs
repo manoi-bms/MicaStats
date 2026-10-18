@@ -774,7 +774,7 @@ namespace Kil0bitSystemMonitor.Models
         private string _remoteDisplayPcId = "";
         private System.Collections.Generic.List<RemoteDisplayDevice> _remoteDisplayDevices = new();
         public bool RemoteDisplayEnabled { get => _remoteDisplayEnabled; set => Set(ref _remoteDisplayEnabled, value); }
-        public int RemoteDisplayPort { get => _remoteDisplayPort; set => Set(ref _remoteDisplayPort, Math.Clamp(value, 1024, 65535)); }
+        public int RemoteDisplayPort { get => _remoteDisplayPort; set => Set(ref _remoteDisplayPort, Math.Clamp(value, 1024, 65534)); }
         public bool RemoteDisplayAdbEnabled { get => _remoteDisplayAdbEnabled; set => Set(ref _remoteDisplayAdbEnabled, value); }
         public string RemoteDisplayAdbPath { get => _remoteDisplayAdbPath; set => Set(ref _remoteDisplayAdbPath, (value ?? "").Trim()); }
         public string RemoteDisplayPcId { get => _remoteDisplayPcId; set => Set(ref _remoteDisplayPcId, value ?? ""); }

@@ -15,6 +15,8 @@ import com.kil0bit.micastats.display.net.Via
 import com.kil0bit.micastats.display.protocol.Protocol
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import com.kil0bit.micastats.display.discovery.Rediscovery
 import kotlinx.coroutines.launch
 
 /** Ties discovery, the connection and the saved pairing together for the screens. */
@@ -40,11 +42,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (_alert.value === note) _alert.value = null
             }
         }
+        followMovedPc()
         val last = store.last()
         if (last != null) {
             connect(PcTarget(last.pcName, last.lastHost, last.lastPort, if (last.lastHost == USB_HOST) Via.Usb else Via.Wifi, last.pcId))
         } else {
             discovery.start()
+        }
+    }
+
+    /**
+     * When a paired PC has been unreachable for a while, look for it again: a new DHCP lease or
+     * another Wi-Fi gives it a new address, and its id (checked again by its certificate) finds it.
+     */
+    private fun followMovedPc() {
+        viewModelScope.launch {
+            connection.state.collectLatest { state ->
+                if (state !is ConnectionState.Reconnecting || state.target.pcId == null || _picking.value) {
+                    if (state is ConnectionState.Live && !_picking.value) discovery.stop()
+                    return@collectLatest
+                }
+                kotlinx.coroutines.delay(10_000)
+                discovery.start()
+                discovery.found.collect { found ->
+                    Rediscovery.newAddress(state.target, found)?.let { moved ->
+                        discovery.stop()
+                        connection.connect(moved)
+                    }
+                }
+            }
         }
     }
 

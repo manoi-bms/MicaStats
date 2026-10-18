@@ -26,7 +26,7 @@ class Discovery(context: Context, private val scope: CoroutineScope) {
     private val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
     private val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
     private val viaNsd = ConcurrentHashMap<String, PcTarget>()
-    private val viaProbe = ConcurrentHashMap<String, PcTarget>()
+    private val viaProbe = ProbeBook()
     private val pending = ConcurrentLinkedQueue<NsdServiceInfo>()
     private val resolving = AtomicBoolean(false)
     private val _found = MutableStateFlow<List<PcTarget>>(emptyList())
@@ -41,7 +41,8 @@ class Discovery(context: Context, private val scope: CoroutineScope) {
         lock = wifi.createMulticastLock("micastats-discovery").apply { setReferenceCounted(false); acquire() }
         val discovery = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(info: NsdServiceInfo) {
-                pending.add(info)
+                // Anyone can announce services: resolve each name once, and only a bounded number.
+                if (pending.size < MAX_PENDING && pending.none { it.serviceName == info.serviceName }) pending.add(info)
                 resolveNext()
             }
             override fun onServiceLost(info: NsdServiceInfo) {
@@ -57,7 +58,7 @@ class Discovery(context: Context, private val scope: CoroutineScope) {
         runCatching { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery) }
         probing = scope.launch(Dispatchers.IO) {
             while (isActive) {
-                runCatching { UdpProbe.probe() }.getOrDefault(emptyList()).forEach { viaProbe[key(it)] = it }
+                runCatching { UdpProbe.probe() }.getOrDefault(emptyList()).forEach(viaProbe::put)
                 publish()
                 delay(3000)
             }
@@ -99,11 +100,12 @@ class Discovery(context: Context, private val scope: CoroutineScope) {
     }
 
     private fun publish() {
-        _found.value = merge(viaNsd.values.toList(), viaProbe.values.toList())
+        _found.value = merge(viaNsd.values.toList(), viaProbe.all())
     }
 
     companion object {
         const val SERVICE_TYPE = "_micastats._tcp"
+        private const val MAX_PENDING = 16
 
         private fun key(target: PcTarget) = target.pcId ?: "${target.host}:${target.port}"
 

@@ -27,7 +27,7 @@ public sealed class RemoteDisplayPairingTests
 
     [Theory]
     [InlineData(80, 1024)]
-    [InlineData(70000, 65535)]
+    [InlineData(70000, 65534)]
     [InlineData(50000, 50000)]
     public void port_is_clamped(int input, int expected) =>
         Assert.Equal(expected, new AppConfig { RemoteDisplayPort = input }.RemoteDisplayPort);
@@ -119,6 +119,18 @@ public sealed class RemoteDisplayPairingTests
         Assert.Null(pairing.Request("phone-2", "Phone", "192.168.1.60"));
         _clock.Advance(TimeSpan.FromSeconds(31));
         Assert.NotNull(pairing.Request("phone-2", "Phone", "192.168.1.60"));
+    }
+
+    [Fact]
+    public void a_withdrawn_request_neither_mutes_nor_delays_the_next()
+    {
+        var pairing = new DisplayPairing(_clock);
+        var request = pairing.Request("phone-1", "Phone", "192.168.1.50")!;
+
+        pairing.Withdraw(request);
+
+        Assert.Null(pairing.PendingRequest);
+        Assert.NotNull(pairing.Request("phone-1", "Phone", "192.168.1.50"));
     }
 
     [Fact]

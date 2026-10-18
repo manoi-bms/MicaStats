@@ -115,6 +115,21 @@ public sealed class DisplayPairing(TimeProvider clock)
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// The phone that asked has gone (closed the app, lost Wi-Fi): end its request or code without
+    /// muting it, so it can simply ask again. Does nothing once the request already ended.
+    /// </summary>
+    public void Withdraw(PairingRequest request)
+    {
+        bool changed = false;
+        lock (_gate)
+        {
+            if (_request == request) { _request = null; changed = true; }
+            if (_session?.Request == request) { _session = null; changed = true; }
+        }
+        if (changed) Changed?.Invoke();
+    }
+
     /// <summary>The owner approved this very request and its code is still valid.</summary>
     public bool HasCode(PairingRequest request)
     {

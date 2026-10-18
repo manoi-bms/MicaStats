@@ -14,6 +14,8 @@ import java.net.SocketTimeoutException
  * discovery port and collect the PCs that answer.
  */
 object UdpProbe {
+    private const val MAX_REPLIES = 16
+
     fun parseReply(text: String, fromHost: String): PcTarget? {
         val here = Protocol.decode(text) as? Incoming.Here ?: return null
         if (here.pcId.isEmpty() || here.port !in 1..65535) return null
@@ -30,7 +32,7 @@ object UdpProbe {
             socket.send(DatagramPacket(probe, probe.size, InetAddress.getByName("255.255.255.255"), port))
             val buffer = ByteArray(2048)
             val end = System.currentTimeMillis() + listenMs
-            while (System.currentTimeMillis() < end) {
+            while (System.currentTimeMillis() < end && found.size < MAX_REPLIES) {
                 val packet = DatagramPacket(buffer, buffer.size)
                 try {
                     socket.receive(packet)

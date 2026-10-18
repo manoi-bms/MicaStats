@@ -39,6 +39,8 @@ public sealed class RemoteDisplayServerTests : IAsyncLifetime
         {
             HelloTimeout = TimeSpan.FromSeconds(1),
             WriteTimeout = TimeSpan.FromMilliseconds(500),
+            PingInterval = TimeSpan.FromMilliseconds(200),
+            MaxPending = 3,
         };
         var server = new DisplayServer(tweak?.Invoke(options) ?? options, _trust, _pairing, TimeProvider.System);
         await server.StartAsync();
@@ -71,7 +73,19 @@ public sealed class RemoteDisplayServerTests : IAsyncLifetime
         public Task HelloAsync(string deviceId, string? token = null, string[]? wants = null) =>
             SendAsync(new { type = "hello", v = 1, deviceId, deviceName = "OPPO A31", token, wants });
 
+        public int LastLineBytes { get; private set; }
+
+        /// <summary>The next message, skipping the keepalive pings pairing sends.</summary>
         public async Task<JsonElement> ReadAsync(TimeSpan? timeout = null)
+        {
+            while (true)
+            {
+                var message = await ReadAnyAsync(timeout);
+                if (message.GetProperty("type").GetString() != "ping") return message;
+            }
+        }
+
+        public async Task<JsonElement> ReadAnyAsync(TimeSpan? timeout = null)
         {
             using var cts = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(5));
             var chunk = new byte[4096];
@@ -82,6 +96,7 @@ public sealed class RemoteDisplayServerTests : IAsyncLifetime
                 {
                     byte[] line = _buffer.Take(newline).ToArray();
                     _buffer.RemoveRange(0, newline + 1);
+                    LastLineBytes = line.Length;
                     return JsonDocument.Parse(line).RootElement.Clone();
                 }
                 int read = await _ssl.ReadAsync(chunk, cts.Token);
@@ -155,6 +170,87 @@ public sealed class RemoteDisplayServerTests : IAsyncLifetime
         Assert.Equal("known-device", bye.GetProperty("reason").GetString());
         Assert.Null(_pairing.PendingRequest);
         Assert.True(_trust.IsTrusted("phone-1", token));
+    }
+
+    [Fact]
+    public async Task history_fits_the_phone_line_limit_with_a_full_minute_of_sensors()
+    {
+        string token = _trust.Trust("phone-1", "OPPO A31");
+        for (int i = 0; i < 60; i++) _server.Publish(Snapshot(sensors: 30));
+        await using var phone = await Phone.ConnectAsync(_server.Port);
+        await phone.HelloAsync("phone-1", token);
+        await phone.ReadTypeAsync("welcome");
+
+        int samples = 0;
+        while (samples < 60)
+        {
+            var history = await phone.ReadTypeAsync("history");
+            Assert.True(phone.LastLineBytes <= 16384, $"history line of {phone.LastLineBytes} bytes");
+            samples += history.GetProperty("samples").GetArrayLength();
+        }
+        Assert.Equal(60, samples);
+    }
+
+    [Fact]
+    public async Task phone_stays_alive_while_the_owner_takes_time_to_pair()
+    {
+        await using var phone = await Phone.ConnectAsync(_server.Port);
+        await phone.HelloAsync("phone-9");
+        Assert.Equal("waiting", (await phone.ReadAsync()).GetProperty("state").GetString());
+
+        // The phone gives up when nothing arrives for a while; pings keep the link visibly alive.
+        var accept = Task.Run(async () => { await Task.Delay(1500); _pairing.Accept("phone-9"); });
+        JsonElement next;
+        do next = await phone.ReadAnyAsync(TimeSpan.FromMilliseconds(800));
+        while (next.GetProperty("type").GetString() == "ping");
+        await accept;
+
+        Assert.Equal("enter-code", next.GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task phone_leaving_during_pairing_does_not_mute_it()
+    {
+        var first = await Phone.ConnectAsync(_server.Port);
+        await first.HelloAsync("phone-9");
+        await first.ReadAsync();
+        await first.DisposeAsync();
+        for (int i = 0; i < 50 && _pairing.PendingRequest != null; i++) await Task.Delay(50);
+        Assert.Null(_pairing.PendingRequest);
+
+        await using var again = await Phone.ConnectAsync(_server.Port);
+        await again.HelloAsync("phone-9");
+
+        Assert.Equal("waiting", (await again.ReadAsync()).GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task connections_that_never_say_hello_are_capped()
+    {
+        var silent = new List<TcpClient>();
+        try
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                var tcp = new TcpClient();
+                await tcp.ConnectAsync(IPAddress.Loopback, _server.Port);
+                silent.Add(tcp);
+            }
+            await Task.Delay(200);
+            using var extra = new TcpClient();
+            await extra.ConnectAsync(IPAddress.Loopback, _server.Port);
+
+            var buffer = new byte[16];
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            int read;
+            try { read = await extra.GetStream().ReadAsync(buffer, cts.Token); }
+            catch (IOException) { read = 0; }
+            Assert.Equal(0, read);
+        }
+        finally
+        {
+            foreach (var tcp in silent) tcp.Dispose();
+        }
     }
 
     [Fact]

@@ -19,6 +19,13 @@ public sealed class RemoteDisplayHostTests : IAsyncLifetime
     private readonly FakeMdns _mdns = new();
     private readonly FakeRunner _adb = new();
     private RemoteDisplayHost _host = null!;
+    private readonly int _probePort = FreeUdpPort();
+
+    private static int FreeUdpPort()
+    {
+        using var udp = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
+        return ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
+    }
 
     private sealed class FakeMdns : IMdnsService
     {
@@ -52,7 +59,7 @@ public sealed class RemoteDisplayHostTests : IAsyncLifetime
         Directory.CreateDirectory(Path.GetDirectoryName(certificate)!);
         _host = new RemoteDisplayHost(_config, new RemoteDisplayHostServices(
             () => DisplayCertificate.LoadOrCreate(certificate), _mdns, new FakeNetwork(), _adb,
-            _ => @"C:\sdk\platform-tools\adb.exe", TimeProvider.System, IPAddress.Loopback, "Laptop"));
+            _ => @"C:\sdk\platform-tools\adb.exe", TimeProvider.System, IPAddress.Loopback, "Laptop") { ProbePort = _probePort });
         return Task.CompletedTask;
     }
 
@@ -67,7 +74,7 @@ public sealed class RemoteDisplayHostTests : IAsyncLifetime
             int port = ((IPEndPoint)tcp.LocalEndpoint).Port;
             tcp.Stop();
             if (port < 1024 || port >= 65535) continue;
-            if (CanBind(port) && CanBindUdp(port + 1)) return port;
+            if (CanBind(port)) return port;
         }
         throw new InvalidOperationException("No free port pair.");
     }
@@ -133,7 +140,7 @@ public sealed class RemoteDisplayHostTests : IAsyncLifetime
 
         Assert.False(_host.Status.Running);
         Assert.True(CanBind(port));
-        Assert.True(CanBindUdp(port + 1));
+        Assert.True(CanBindUdp(_probePort));
         Assert.Equal(0, _mdns.Registered);
         await Task.Delay(100);
         Assert.Equal(0, _adb.Calls);
@@ -158,7 +165,7 @@ public sealed class RemoteDisplayHostTests : IAsyncLifetime
         }
         Assert.False(_host.Status.Running);
         Assert.True(CanBind(port));
-        Assert.True(CanBindUdp(port + 1));
+        Assert.True(CanBindUdp(_probePort));
         Assert.Equal(1, _mdns.Unregistered);
     }
 
@@ -209,6 +216,27 @@ public sealed class RemoteDisplayHostTests : IAsyncLifetime
         Assert.StartsWith(_host.CheckCode!.Replace(" ", ""), DisplayCertificate.Fingerprint(
             DisplayCertificate.LoadOrCreate(Path.Combine(Path.GetTempPath(), "micastats-display-tests", "host.cert"))));
     }
+
+    [Fact]
+    public async Task a_start_failure_is_reported_not_thrown()
+    {
+        var host = new RemoteDisplayHost(_config, new RemoteDisplayHostServices(
+            () => throw new System.Security.Cryptography.CryptographicException("broken key"), _mdns, new FakeNetwork(), _adb,
+            _ => null, TimeProvider.System, IPAddress.Loopback, "Laptop") { ProbePort = 0 });
+        _config.RemoteDisplayPort = FreePortPair();
+        _config.RemoteDisplayEnabled = true;
+
+        await host.ApplyAsync();
+
+        Assert.False(host.Status.Running);
+        Assert.NotNull(host.Status.Error);
+        Assert.Equal(0, _mdns.Registered);
+        await host.DisposeAsync();
+    }
+
+    [Fact]
+    public void port_leaves_room_for_nothing_above_it() =>
+        Assert.Equal(65534, new AppConfig { RemoteDisplayPort = 65535 }.RemoteDisplayPort);
 
     [Fact]
     public async Task usb_bridge_runs_only_when_allowed()

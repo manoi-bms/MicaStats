@@ -41,6 +41,15 @@ public static class DisplayProtocol
     /// <summary>The UDP discovery probe a phone broadcasts.</summary>
     public const string ProbeText = "MICASTATS?";
 
+    /// <summary>The TCP port a phone tries first, and the one it uses over USB.</summary>
+    public const int DefaultPort = 47615;
+
+    /// <summary>Where phones send the discovery probe; fixed, whatever port the server uses.</summary>
+    public const int ProbePort = 47616;
+
+    /// <summary>Samples per history line, so a full minute never makes a line the phone refuses.</summary>
+    public const int HistoryChunk = 20;
+
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -71,6 +80,9 @@ public static class DisplayProtocol
         Message("processes", new { top = top.ToArray() });
 
     public static JsonObject Bye(string reason) => Message("bye", new { reason });
+
+    /// <summary>Sent while pairing waits on the owner, so the phone sees the link is alive.</summary>
+    public static JsonObject Ping() => Message("ping", new { });
 
     /// <summary>The message as one UTF-8 line ending in a single newline.</summary>
     public static byte[] Encode(JsonObject message)

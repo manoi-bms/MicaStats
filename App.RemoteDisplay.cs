@@ -40,7 +40,8 @@ public partial class App
     {
         if (RemoteDisplay is not { } host || m_history?.Latest is not { } metrics || _remoteDisplayConfig == null) return;
         string gpu = _remoteDisplayConfig.GpuAdapter is { Length: > 0 } name && name != "Auto" ? name : "GPU";
-        host.Publish(metrics, s_alerts?.Rules ?? Array.Empty<AlertRule>(), gpu);
+        try { host.Publish(metrics, s_alerts?.Rules ?? Array.Empty<AlertRule>(), gpu); }
+        catch (Exception) { /* One bad tick is skipped; it never reaches the dispatcher. */ }
     }
 
     private void OnRemoteDisplayAlert(AlertEvent alert) => RemoteDisplay?.PublishAlert(alert);

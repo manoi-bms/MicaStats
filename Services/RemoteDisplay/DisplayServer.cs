@@ -19,6 +19,12 @@ public sealed record DisplayServerOptions(IPAddress Bind, int Port, X509Certific
     public TimeSpan HelloTimeout { get; init; } = TimeSpan.FromSeconds(10);
     public TimeSpan WriteTimeout { get; init; } = TimeSpan.FromSeconds(5);
     public int HistorySamples { get; init; } = 60;
+
+    /// <summary>How often pairing says "still here" while it waits on the owner.</summary>
+    public TimeSpan PingInterval { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>Connections still in their handshake; more are closed at once.</summary>
+    public int MaxPending { get; init; } = 16;
 }
 
 /// <summary>
@@ -146,7 +152,16 @@ public sealed class DisplayServer : IAsyncDisposable
             catch (Exception) when (_stop.IsCancellationRequested) { return; }
             catch (SocketException) { continue; }
             var client = new Client(this, tcp);
-            lock (_gate) _clients.Add(client);
+            lock (_gate)
+            {
+                // A flood of half-open handshakes must not cost MicaStats: refuse beyond the cap.
+                if (_clients.Count(c => !c.Live) >= _options.MaxPending)
+                {
+                    tcp.Dispose();
+                    continue;
+                }
+                _clients.Add(client);
+            }
             client.Done = Task.Run(() => client.RunAsync());
         }
     }
@@ -167,6 +182,7 @@ public sealed class DisplayServer : IAsyncDisposable
     {
         private readonly CancellationTokenSource _closed = CancellationTokenSource.CreateLinkedTokenSource(server._stop.Token);
         private readonly SemaphoreSlim _signal = new(0, 1);
+        private readonly SemaphoreSlim _writeLock = new(1, 1);
         private readonly object _mailGate = new();
         private readonly Queue<byte[]> _alerts = new();
         private byte[]? _snapshot, _processes;
@@ -234,20 +250,20 @@ public sealed class DisplayServer : IAsyncDisposable
                             await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Bye("known-device"))).ConfigureAwait(false);
                             return;
                         }
-                        if (!await PairAsync().ConfigureAwait(false)) return;
+                        if (!await RequestPairingAsync().ConfigureAwait(false)) return;
                     }
                 }
 
+                // Check and take the slot under one lock, so two phones cannot both take the last one.
+                bool busy;
                 lock (server._gate)
                 {
-                    if (server._clients.Count(c => c.Live) >= options.MaxClients)
-                    {
-                        _snapshot = DisplayProtocol.Encode(DisplayProtocol.Bye("busy"));
-                    }
+                    busy = server._clients.Count(c => c.Live) >= options.MaxClients;
+                    if (!busy) Live = true;
                 }
-                if (_snapshot != null)
+                if (busy)
                 {
-                    await WriteAsync(_snapshot).ConfigureAwait(false);
+                    await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Bye("busy"))).ConfigureAwait(false);
                     return;
                 }
 
@@ -255,8 +271,12 @@ public sealed class DisplayServer : IAsyncDisposable
                 DisplaySnapshot[] history;
                 lock (server._gate) history = server._history.ToArray();
                 await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Welcome(options.PcId, options.PcName))).ConfigureAwait(false);
-                await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.History(history))).ConfigureAwait(false);
-                lock (server._gate) Live = true;
+                // In chunks and without the sensor lists: the graphs need neither, and a full
+                // minute in one line would exceed what the phone accepts.
+                foreach (var chunk in history.Select(s => s with { Sensors = Array.Empty<DisplaySensor>() }).Chunk(DisplayProtocol.HistoryChunk))
+                    await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.History(chunk))).ConfigureAwait(false);
+                if (history.Length == 0)
+                    await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.History(history))).ConfigureAwait(false);
                 server.Changed?.Invoke();
                 var reading = DrainAsync();
                 await WriteLoopAsync().ConfigureAwait(false);
@@ -278,7 +298,7 @@ public sealed class DisplayServer : IAsyncDisposable
         }
 
         /// <summary>Unknown device: ask the owner, then accept the code. False ends the connection.</summary>
-        private async Task<bool> PairAsync()
+        private async Task<bool> RequestPairingAsync()
         {
             var pairing = server._pairing;
             string address = (tcp.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "";
@@ -289,6 +309,45 @@ public sealed class DisplayServer : IAsyncDisposable
                 await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Pairing("muted"))).ConfigureAwait(false);
                 return false;
             }
+            bool paired = false;
+            using var pinging = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+            var pings = PingAsync(pinging.Token);
+            try
+            {
+                paired = await PairAsync(request).ConfigureAwait(false);
+                return paired;
+            }
+            finally
+            {
+                pinging.Cancel();
+                try { await pings.ConfigureAwait(false); } catch (OperationCanceledException) { }
+                // The phone left or gave up: end its request quietly so it can ask again.
+                if (!paired) pairing.Withdraw(request);
+            }
+        }
+
+        /// <summary>While the owner reads the notice and types, the phone hears every few seconds.</summary>
+        private async Task PingAsync(CancellationToken token)
+        {
+            byte[] ping = DisplayProtocol.Encode(DisplayProtocol.Ping());
+            try
+            {
+                while (true)
+                {
+                    await Task.Delay(server._options.PingInterval, token).ConfigureAwait(false);
+                    await WriteAsync(ping).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+            {
+                // The phone is gone: closing ends the pairing read below.
+                Close();
+            }
+        }
+
+        private async Task<bool> PairAsync(PairingRequest request)
+        {
+            var pairing = server._pairing;
             await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Pairing("waiting"))).ConfigureAwait(false);
             var deadline = server._clock.GetUtcNow() + DisplayPairing.RequestLifetime + TimeSpan.FromSeconds(5);
             while (!pairing.HasCode(request))
@@ -360,6 +419,8 @@ public sealed class DisplayServer : IAsyncDisposable
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
             timeout.CancelAfter(server._options.WriteTimeout);
+            // Pings and pairing replies share the stream; SslStream allows one writer at a time.
+            await _writeLock.WaitAsync(timeout.Token).ConfigureAwait(false);
             try
             {
                 await _ssl!.WriteAsync(line, timeout.Token).ConfigureAwait(false);
@@ -368,6 +429,10 @@ public sealed class DisplayServer : IAsyncDisposable
             {
                 Close();
                 throw;
+            }
+            finally
+            {
+                _writeLock.Release();
             }
         }
 

@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -43,7 +44,7 @@ class DisplayConnectionTest {
     }
 
     /** A MicaStats stand-in: real TLS with the test certificate, scripted by each test. */
-    class FakePc(port: Int = 0) : AutoCloseable {
+    class FakePc(port: Int = 0, private val handshakeDelayMs: Long = 0) : AutoCloseable {
         private val server: SSLServerSocket
         val peers = LinkedBlockingQueue<Peer>()
         private val all = java.util.Collections.synchronizedList(mutableListOf<Peer>())
@@ -62,7 +63,10 @@ class DisplayConnectionTest {
                 while (!server.isClosed) {
                     val socket = runCatching { server.accept() as SSLSocket }.getOrNull() ?: break
                     // Like MicaStats, answer the handshake at once, before anything is read.
-                    thread(isDaemon = true) { runCatching { socket.startHandshake() } }
+                    thread(isDaemon = true) {
+                        if (handshakeDelayMs > 0) Thread.sleep(handshakeDelayMs)
+                        runCatching { socket.startHandshake() }
+                    }
                     val peer = Peer(socket)
                     all.add(peer)
                     peers.add(peer)
@@ -79,6 +83,10 @@ class DisplayConnectionTest {
     }
 
     class Peer(private val socket: SSLSocket) : AutoCloseable {
+        init {
+            socket.soTimeout = 10_000 // a test that waits for a message that never comes fails, never hangs
+        }
+
         private val reader = BufferedReader(InputStreamReader(socket.inputStream, Charsets.UTF_8))
         private val writer = OutputStreamWriter(socket.outputStream, Charsets.UTF_8)
 
@@ -99,11 +107,24 @@ class DisplayConnectionTest {
         override fun close() = socket.close()
     }
 
-    private fun pc(port: Int = 0) = FakePc(port).also { servers.add(it) }
+    private fun pc(port: Int = 0, handshakeDelayMs: Long = 0) = FakePc(port, handshakeDelayMs).also { servers.add(it) }
 
-    private fun connection(staleAfterMs: Long = 3000) = DisplayConnection(
-        scope, TlsOpener(), store, deviceName = "OPPO A31", wantsProcesses = false,
+    private fun connection(staleAfterMs: Long = 3000, opener: TlsOpener = TlsOpener()) = DisplayConnection(
+        scope, opener, store, deviceName = "OPPO A31", wantsProcesses = false,
         staleAfterMs = staleAfterMs, backoffMs = listOf(100, 200, 400))
+
+    /** Pairs [connection] with the fake PC and returns the live peer. */
+    private suspend fun pairLive(pc: FakePc, connection: DisplayConnection, port: Int = pc.port): Peer {
+        connection.connect(target(port))
+        val peer = pc.next()
+        peer.read()
+        peer.send("""{"type":"pairing","state":"enter-code"}""")
+        withTimeout(5000) { connection.state.first { it is ConnectionState.EnterCode } }
+        connection.submitCode("000000")
+        peer.read()
+        peer.send("""{"type":"paired","token":"t"}""")
+        return peer
+    }
 
     private fun target(port: Int, pcId: String? = null) = PcTarget("Laptop", "127.0.0.1", port, Via.Wifi, pcId)
 
@@ -276,6 +297,57 @@ class DisplayConnectionTest {
         peer.send("x".repeat(Protocol.MAX_LINE + 10))
 
         withTimeout(5000) { connection.state.first { it is ConnectionState.Reconnecting } }
+    }
+
+    @Test
+    fun history_arrives_in_chunks_and_a_welcome_starts_it_afresh() = runBlocking<Unit> {
+        val pc = pc()
+        val connection = connection()
+        val peer = pairLive(pc, connection)
+        val sample = javaClass.classLoader!!.getResource("snapshot-v1.json")!!.readText().trim().removePrefix("""{"type":"snapshot",""")
+        val twenty = (1..20).joinToString(",") { "{$sample" }
+        peer.send("""{"type":"welcome","v":1,"pcId":"pc-1","pcName":"Laptop"}""")
+        peer.send("""{"type":"history","samples":[$twenty]}""")
+        peer.send("""{"type":"history","samples":[$twenty]}""")
+
+        withTimeout(5000) { connection.history.first { it.size == 40 } }
+        peer.send("""{"type":"welcome","v":1,"pcId":"pc-1","pcName":"Laptop"}""")
+        withTimeout(5000) { connection.history.first { it.isEmpty() } }
+    }
+
+    @Test
+    fun a_slow_old_attempt_does_not_take_over_the_new_link() = runBlocking<Unit> {
+        // The first PC answers its handshake late, after the owner already chose another PC.
+        val slow = pc(handshakeDelayMs = 1000)
+        val pc = pc()
+        val connection = connection()
+        connection.connect(target(slow.port))
+        delay(100)
+        connection.connect(target(pc.port))
+        val peer = pc.next()
+        peer.read()
+        delay(1500) // the old attempt's handshake completes meanwhile
+
+        peer.send("""{"type":"pairing","state":"enter-code"}""")
+        withTimeout(5000) { connection.state.first { it is ConnectionState.EnterCode } }
+        connection.submitCode("000000")
+
+        assertEquals("000000", peer.read()["code"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun choosing_another_pc_clears_the_old_readings() = runBlocking<Unit> {
+        val pc = pc()
+        val connection = connection()
+        val peer = pairLive(pc, connection)
+        peer.welcome()
+        peer.snapshot()
+        withTimeout(5000) { connection.snapshot.first { it != null } }
+
+        connection.connect(PcTarget("Desk", "127.0.0.1", 1, Via.Wifi, "pc-2"))
+
+        assertNull(connection.snapshot.value)
+        assertTrue(connection.history.value.isEmpty())
     }
 
     @Test

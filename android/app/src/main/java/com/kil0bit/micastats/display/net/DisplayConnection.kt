@@ -133,7 +133,8 @@ class DisplayConnection(
         if (known == null && saved != null) throw Fatal(FailReason.IdentityChanged)
         opened.send(Protocol.hello(store.deviceId(), deviceName, known?.token, wantsProcesses))
         var token = known?.token
-        val check = opened.fingerprint.take(4) + " " + opened.fingerprint.drop(4).take(4)
+        // 64 bits of the certificate fingerprint: the PC notice shows the same.
+        val check = opened.fingerprint.take(16).chunked(4).joinToString(" ")
         while (true) {
             val line = runInterruptible { opened.readLine() } ?: throw IOException("Closed by the PC")
             when (val message = Protocol.decode(line)) {

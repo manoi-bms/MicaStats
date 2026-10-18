@@ -205,7 +205,7 @@ public sealed class RemoteDisplayHostTests : IAsyncLifetime
         _config.RemoteDisplayEnabled = true;
         await _host.ApplyAsync();
 
-        Assert.Matches("^[0-9A-F]{4} [0-9A-F]{4}$", _host.CheckCode!);
+        Assert.Matches("^[0-9A-F]{4}( [0-9A-F]{4}){3}$", _host.CheckCode!);
         Assert.StartsWith(_host.CheckCode!.Replace(" ", ""), DisplayCertificate.Fingerprint(
             DisplayCertificate.LoadOrCreate(Path.Combine(Path.GetTempPath(), "micastats-display-tests", "host.cert"))));
     }

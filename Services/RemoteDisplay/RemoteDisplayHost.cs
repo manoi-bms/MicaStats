@@ -90,8 +90,9 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
     public bool AnyWantsProcesses => _server?.AnyWantsProcesses == true;
 
     /// <summary>
-    /// The first 8 hex digits of this PC's certificate fingerprint, shown with a pairing code. The
-    /// device shows the same digits; if they differ, something is in the middle.
+    /// The first 16 hex digits (64 bits) of this PC's certificate fingerprint, shown with a pairing
+    /// code. The device shows the same digits; if they differ, something is in the middle. 64 bits is
+    /// far beyond generating certificates until one matches.
     /// </summary>
     public string? CheckCode { get; private set; }
 
@@ -143,7 +144,7 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
             _server = server;
             _port = port;
             string fingerprint = DisplayCertificate.Fingerprint(certificate);
-            CheckCode = fingerprint[..4] + " " + fingerprint[4..8];
+            CheckCode = string.Join(" ", Enumerable.Range(0, 4).Select(i => fingerprint.Substring(i * 4, 4)));
         }
         catch (SocketException)
         {

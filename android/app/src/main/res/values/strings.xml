@@ -1,4 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MicaStats Display</string>
+    <string name="app_name" translatable="false">MicaStats Display</string>
+    <string name="pick_title">Choose a PC</string>
+    <string name="searching">Looking for MicaStats on this network…</string>
+    <string name="no_pcs">No PC found yet. In MicaStats, turn on Settings &gt; Phone &amp; tablet display.</string>
+    <string name="usb_title">USB cable (ADB)</string>
+    <string name="usb_detail">When this device is plugged into the PC with USB debugging on.</string>
+    <string name="manual_title">Or type an address</string>
+    <string name="manual_hint">192.168.1.20 or 192.168.1.20:47615</string>
+    <string name="connect">Connect</string>
+    <string name="connecting">Connecting to %1$s…</string>
+    <string name="pair_title">Pair with this PC</string>
+    <string name="waiting_owner">On %1$s, click Pair in the MicaStats notice.</string>
+    <string name="enter_code">Type the 6-digit code shown on %1$s.</string>
+    <string name="wrong_code">Wrong code. %1$d tries left.</string>
+    <string name="pair">Pair</string>
+    <string name="failed_declined">The PC did not pair with this device. Try again and click Pair on the PC.</string>
+    <string name="failed_expired">The code ran out, or too many wrong codes were typed.</string>
+    <string name="failed_muted">This PC is not accepting pairing from this device right now. Try again in a few minutes.</string>
+    <string name="failed_identity">This PC\'s identity changed. If MicaStats was reinstalled or this is another PC, forget it and pair again.</string>
+    <string name="failed_known">The PC already knows a device with this identity. Remove it in MicaStats Settings, then pair again.</string>
+    <string name="try_again">Try again</string>
+    <string name="choose_pc">Choose another PC</string>
+    <string name="forget_pc">Forget this PC</string>
+    <string name="reconnecting">Reconnecting…</string>
+    <string name="over_threshold">%1$s is over its alert level</string>
+    <string name="via_wifi">Wi-Fi</string>
+    <string name="via_usb">USB</string>
+    <string name="tile_cpu">CPU</string>
+    <string name="tile_gpu">GPU</string>
+    <string name="tile_ram">Memory</string>
+    <string name="tile_network">Network</string>
+    <string name="tile_disk">Disk</string>
+    <string name="tile_battery">Battery</string>
+    <string name="tile_processes">Top processes</string>
+    <string name="tile_sensors">Sensors</string>
 </resources>

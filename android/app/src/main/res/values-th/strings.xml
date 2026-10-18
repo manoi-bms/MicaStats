@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pick_title">เลือกพีซี</string>
+    <string name="searching">กำลังค้นหา MicaStats บนเครือข่ายนี้…</string>
+    <string name="no_pcs">ยังไม่พบพีซี ใน MicaStats ให้เปิด การตั้งค่า &gt; จอแสดงผลโทรศัพท์และแท็บเล็ต</string>
+    <string name="usb_title">สาย USB (ADB)</string>
+    <string name="usb_detail">เมื่ออุปกรณ์นี้เสียบกับพีซีและเปิดการแก้ไขข้อบกพร่อง USB อยู่</string>
+    <string name="manual_title">หรือพิมพ์ที่อยู่</string>
+    <string name="manual_hint">192.168.1.20 หรือ 192.168.1.20:47615</string>
+    <string name="connect">เชื่อมต่อ</string>
+    <string name="connecting">กำลังเชื่อมต่อกับ %1$s…</string>
+    <string name="pair_title">จับคู่กับพีซีนี้</string>
+    <string name="waiting_owner">บน %1$s ให้คลิก จับคู่ ในการแจ้งเตือนของ MicaStats</string>
+    <string name="enter_code">พิมพ์รหัส 6 หลักที่แสดงบน %1$s</string>
+    <string name="wrong_code">รหัสไม่ถูกต้อง เหลืออีก %1$d ครั้ง</string>
+    <string name="pair">จับคู่</string>
+    <string name="failed_declined">พีซีไม่ได้จับคู่กับอุปกรณ์นี้ ลองอีกครั้งแล้วคลิก จับคู่ บนพีซี</string>
+    <string name="failed_expired">รหัสหมดอายุ หรือพิมพ์รหัสผิดหลายครั้งเกินไป</string>
+    <string name="failed_muted">ตอนนี้พีซีนี้ยังไม่รับการจับคู่จากอุปกรณ์นี้ ลองใหม่ในอีกไม่กี่นาที</string>
+    <string name="failed_identity">ตัวตนของพีซีนี้เปลี่ยนไป หากติดตั้ง MicaStats ใหม่หรือเป็นพีซีเครื่องอื่น ให้ลืมพีซีนี้แล้วจับคู่ใหม่</string>
+    <string name="failed_known">พีซีรู้จักอุปกรณ์ที่มีตัวตนนี้อยู่แล้ว ลบออกในการตั้งค่า MicaStats แล้วจับคู่ใหม่</string>
+    <string name="try_again">ลองอีกครั้ง</string>
+    <string name="choose_pc">เลือกพีซีเครื่องอื่น</string>
+    <string name="forget_pc">ลืมพีซีนี้</string>
+    <string name="reconnecting">กำลังเชื่อมต่อใหม่…</string>
+    <string name="over_threshold">%1$s เกินระดับแจ้งเตือน</string>
+    <string name="via_wifi">Wi-Fi</string>
+    <string name="via_usb">USB</string>
+    <string name="tile_cpu">CPU</string>
+    <string name="tile_gpu">GPU</string>
+    <string name="tile_ram">หน่วยความจำ</string>
+    <string name="tile_network">เครือข่าย</string>
+    <string name="tile_disk">ดิสก์</string>
+    <string name="tile_battery">แบตเตอรี่</string>
+    <string name="tile_processes">โปรเซสสูงสุด</string>
+    <string name="tile_sensors">เซนเซอร์</string>
+</resources>

@@ -1,5 +1,6 @@
 package com.kil0bit.micastats.display.net
 
+import android.annotation.SuppressLint
 import com.kil0bit.micastats.display.protocol.Protocol
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -21,7 +22,9 @@ class TlsOpener(private val connectTimeoutMs: Int = 5000, private val readTimeou
 
     fun open(host: String, port: Int): Link {
         var seen: X509Certificate? = null
-        val trust = object : X509TrustManager {
+        // Not a validation bypass: the fingerprint is checked against the pairing right after the
+        // handshake, and no token is sent to a certificate this device did not pin.
+        val trust = @SuppressLint("CustomX509TrustManager") object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String) = throw UnsupportedOperationException()
             override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) {
                 seen = chain.firstOrNull()

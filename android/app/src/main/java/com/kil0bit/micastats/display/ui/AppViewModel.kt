@@ -47,9 +47,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The latest alert from the PC, cleared a minute after it came. */
     val alert: StateFlow<AlertNote?> = _alert
 
+    private val _dimmed = MutableStateFlow(false)
+    /** Desk-stand night comfort mode: lowers panel brightness while keeping live readings readable. */
+    val dimmed: StateFlow<Boolean> = _dimmed
+
+    fun toggleDim() {
+        _dimmed.value = !_dimmed.value
+    }
+
     init {
         viewModelScope.launch {
-            connection.alerts.collect { note ->
+            connection.alerts.collectLatest { note ->
                 _alert.value = note
                 kotlinx.coroutines.delay(60_000)
                 if (_alert.value === note) _alert.value = null

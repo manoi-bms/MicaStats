@@ -1,6 +1,11 @@
+using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Linq;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Xml.Linq;
 using Kil0bitSystemMonitor.Helpers;
 using Kil0bitSystemMonitor.Services.Localization;
 using Kil0bitSystemMonitor.ViewModels;
@@ -62,5 +67,53 @@ public sealed class OtherUiLocalizationTests
                 UiText.SetLanguage(previous);
             }
         });
+    }
+
+    [Fact]
+    public void Layout_enum_attributes_in_Xaml_never_use_localized_text()
+    {
+        string root = PadWindowTests.RepoRoot();
+        XDocument statsPanel = XDocument.Load(Path.Combine(root, "StatsPanelWindow.xaml"));
+        Assert.Equal("Height", (string?)statsPanel.Root?.Attribute("SizeToContent"));
+
+        var enumAttributes = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "SizeToContent",
+            "Visibility",
+            "Orientation",
+            "HorizontalAlignment",
+            "VerticalAlignment",
+        };
+
+        var violations = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(root, "*.xaml", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(root, file);
+            if (relative.Split(Path.DirectorySeparatorChar).Any(segment =>
+                    segment is "bin" or "obj" or "tests" or "artifacts" or ".git" or "android" or ".scratch"))
+                continue;
+
+            foreach (XElement element in XDocument.Load(file).Descendants())
+            {
+                foreach (XAttribute attribute in element.Attributes())
+                {
+                    if (enumAttributes.Contains(attribute.Name.LocalName) &&
+                        attribute.Value.Contains("{loc:Text", StringComparison.Ordinal))
+                    {
+                        violations.Add($"{relative}: {element.Name.LocalName}.{attribute.Name.LocalName}={attribute.Value}");
+                    }
+                }
+
+                if (element.Name.LocalName == "Setter" &&
+                    (string?)element.Attribute("Property") is string prop &&
+                    enumAttributes.Contains(prop) &&
+                    ((string?)element.Attribute("Value"))?.Contains("{loc:Text", StringComparison.Ordinal) == true)
+                {
+                    violations.Add($"{relative}: Setter({prop})={element.Attribute("Value")?.Value}");
+                }
+            }
+        }
+
+        Assert.Empty(violations);
     }
 }

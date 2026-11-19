@@ -1276,6 +1276,7 @@ namespace Kil0bitSystemMonitor
         internal void RefreshLocalizedSettingsText()
         {
             RefreshPadVault();
+            RemoteDisplayPanel.Refresh();
             if (_config?.Config is not { } config) return;
 
             UpdateSlowdownWindowText(config.SlowdownWindowSeconds);

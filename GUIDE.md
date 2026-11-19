@@ -54,20 +54,20 @@ A covered camera or a stalled stream counts as "unknown", never "away", so it ne
 
 ## 📱 Phone & tablet display
 
-Show this PC as a full-screen live dashboard on an Android phone or tablet (Android 9 or newer) standing next to it. Six tiles show CPU, GPU, RAM, network, disk and battery with a one-minute graph each; a tile turns amber when its alert rule is crossed, and an alert bar names the alert. Tablets also show the top processes and sensors.
+Show this PC as a full-screen live dashboard on an Android phone or tablet (Android 9 or newer) standing next to it. Raised iStat-style cards show CPU (usage ring, User/System stacked history, per-core load rings and top processes), Memory (used/commit rings and breakdown), GPU, Network (mirrored ↑ upload / ↓ download) and Disk (with a live battery bar, or temperature/fan sensors on desktop PCs without a battery); tablets add a dedicated Sensors column. A card turns amber when its alert rule is crossed, and an alert bar names the active alert. Tap any card—or tap the nested **Battery**, **Sensors** or **Top processes** section—to open a 1-, 5- or 10-minute detail view. Use the header **⋮** menu for **Dim screen** (night comfort on a desk stand), **Choose another PC** or **Forget this PC**.
 
-1. Install **MicaStats Display** on the device (the APK is built from `android/`; sideload it, it is not on the Play Store).
+1. Install **MicaStats Display** on the device (sideload `MicaStatsDisplay-debug.apk` built from `android/`; it is not on the Play Store).
 2. In MicaStats open **Settings > Phone & tablet display** and turn on **Share live status with paired devices**. When Windows asks about the firewall, allow Private networks, and Public too if you use it at the office.
 3. On the device, open the app: it finds this PC by itself over Wi-Fi or Ethernet (mDNS, with a broadcast fallback), or type the address shown in Settings.
-4. MicaStats shows *"… wants to show this PC's status"*. Click **Pair**, then type the 6-digit code on the device. The code works for 2 minutes; the device stays trusted until you remove it in Settings.
+4. MicaStats shows *"… wants to show this PC's status"* (and also shows the pending request in Settings). Verify that the **check code** matches on both screens, click **Pair**, and type the 6-digit code on the device. The code works for 2 minutes; the device stays trusted until you remove it in Settings.
 
 **Over the USB cable:** turn on *Developer options > USB debugging* on the device, plug it in and allow this PC. With **Connect over USB** on, MicaStats uses `adb` from the Android SDK platform-tools to link the device again after every replug; the app then shows **USB** in its header.
 
-Only paired devices can watch, and they can only watch. The link is encrypted, and turning the switch off closes every connection, frees the port and stops announcing the PC.
+Only paired devices can watch, and they can only watch. The link is encrypted with TLS certificate pinning, and turning the switch off closes every connection, frees the port and stops announcing the PC.
 
 ### จอแสดงผลโทรศัพท์และแท็บเล็ต
 
-แสดงพีซีนี้เป็นแดชบอร์ดสดแบบเต็มจอบนโทรศัพท์หรือแท็บเล็ต Android (Android 9 ขึ้นไป) ติดตั้งแอป **MicaStats Display** แล้วเปิด **การตั้งค่า > จอแสดงผลโทรศัพท์และแท็บเล็ต** เปิด **แชร์สถานะสดกับอุปกรณ์ที่จับคู่แล้ว** เปิดแอปบนอุปกรณ์ซึ่งจะค้นหาพีซีนี้เองผ่าน Wi-Fi หรือ Ethernet เมื่อ MicaStats แจ้งว่าอุปกรณ์ต้องการแสดงสถานะ ให้คลิก **จับคู่** แล้วพิมพ์รหัส 6 หลักบนอุปกรณ์ หากต้องการใช้สาย USB ให้เปิดการแก้ไขข้อบกพร่อง USB บนอุปกรณ์และเปิด **เชื่อมต่อผ่าน USB** อุปกรณ์ที่จับคู่แล้วทำได้แค่ดู ไม่สามารถเปลี่ยนแปลงสิ่งใดบนพีซีได้
+แสดงพีซีนี้เป็นแดชบอร์ดสดแบบเต็มจอบนโทรศัพท์หรือแท็บเล็ต Android (Android 9 ขึ้นไป) ด้วยการ์ดสไตล์ iStat แสดง CPU (วงแหวนโหลด กราฟผู้ใช้/ระบบ โหลดแยกคอร์ และโปรเซสสูงสุด), หน่วยความจำ, GPU, เครือข่าย (อัปโหลด/ดาวน์โหลด) และดิสก์ (พร้อมแถบแบตเตอรี่ หรือเซนเซอร์บนพีซีตั้งโต๊ะที่ไม่มีแบตเตอรี่) แตะการ์ดหรือส่วนย่อยเพื่อดูกราฟย้อนหลัง 1, 5 หรือ 10 นาที และเลือก **ลดแสงหน้าจอ** จากเมนู **⋮** เมื่อวางตั้งบนโต๊ะทำงาน ติดตั้งแอป **MicaStats Display** แล้วเปิด **การตั้งค่า > จอแสดงผลโทรศัพท์และแท็บเล็ต** เปิด **แชร์สถานะสดกับอุปกรณ์ที่จับคู่แล้ว** เมื่อมีข้อความขอจับคู่ ให้ตรวจว่า **รหัสตรวจสอบ** ตรงกันทั้งสองหน้าจอ คลิก **จับคู่** แล้วพิมพ์รหัส 6 หลักบนอุปกรณ์ หากต้องการใช้สาย USB ให้เปิดการแก้ไขข้อบกพร่อง USB บนอุปกรณ์และเปิด **เชื่อมต่อผ่าน USB** อุปกรณ์ที่จับคู่แล้วทำได้แค่ดู ไม่สามารถเปลี่ยนแปลงสิ่งใดบนพีซีได้
 
 ---
 

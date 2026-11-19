@@ -41,8 +41,10 @@ object Palette {
     val Red = Color(0xFFF0524F)
     val RedDeep = Color(0xFFE11D48)
 
-    val Card = Brush.linearGradient(listOf(Color(0x12FFFFFF), Color(0x05FFFFFF)))
-    val CardLine = Color(0x17FFFFFF)
+    /** A raised card: solid under its shadow, lit from above, with a bright top edge and a dark lower one. */
+    val CardBase = Color(0xFF151A29)
+    val CardFace = Brush.verticalGradient(listOf(Color(0xFF20263B), Color(0xFF141927)))
+    val Bevel = Brush.verticalGradient(listOf(Color(0x38FFFFFF), Color(0x0FFFFFFF), Color(0x05FFFFFF), Color(0x4D000000)))
 
     val Screen = Brush.radialGradient(listOf(Color(0xFF1D2340), Color(0xFF0B0D14)), center = Offset.Zero, radius = 1800f)
     val Brand = Brush.linearGradient(listOf(Color(0xFF3FD2E4), Color(0xFF6366F1)))

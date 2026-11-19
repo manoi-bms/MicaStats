@@ -52,28 +52,59 @@
         <!-- Pairing and trusted devices -->
         <Border Style="{StaticResource CardStyle}">
             <StackPanel>
-                <TextBlock Text="{loc:Text 'Paired devices'}" FontSize="16" FontWeight="SemiBold"/>
-                <TextBlock Text="{loc:Text 'To pair: open MicaStats Display on the device and choose this PC. A notice appears here; click Pair and type the code on the device.'}"
-                           Style="{StaticResource HintStyle}" Margin="0,3,0,10"/>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="21" Background="#263FD2E4" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <ui:FontIcon Glyph="&#xE772;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{loc:Text 'Paired devices'}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{loc:Text 'To pair: open MicaStats Display on the device and choose this PC. A notice appears here; click Pair and type the code on the device.'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Grid>
                 <WrapPanel>
                     <Button x:Name="PairButton" Content="{loc:Text 'Pair the waiting device'}" helpers:ButtonIcon.Glyph="&#xE8FA;"
                             Click="OnPair" Padding="14,7" Margin="0,0,12,8" IsEnabled="False"/>
                     <TextBlock x:Name="PairText" Style="{StaticResource HintStyle}" VerticalAlignment="Center" Margin="0,0,0,8"/>
                 </WrapPanel>
+                <Border x:Name="ActivePairCodePanel" Background="#1A3FD2E4" BorderBrush="#663FD2E4" BorderThickness="1"
+                        CornerRadius="8" Padding="14,10" Margin="0,4,0,8" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Text 'Type this pairing code on the device (valid for 2 minutes):'}"
+                                   FontSize="12.5" Opacity="0.85" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="ActivePairCodeText" FontFamily="Cascadia Mono, Consolas" FontSize="26"
+                                   FontWeight="SemiBold" Foreground="#3FD2E4" Margin="0,4,0,4"/>
+                        <TextBlock x:Name="ActiveCheckCodeText" Style="{StaticResource HintStyle}" Visibility="Collapsed"/>
+                    </StackPanel>
+                </Border>
                 <TextBlock x:Name="NoDevicesText" Text="{loc:Text 'No devices are paired yet.'}" Style="{StaticResource HintStyle}" Margin="0,4,0,0"/>
                 <ItemsControl x:Name="DevicesList" Margin="0,4,0,0"
                               AutomationProperties.Name="{loc:Text 'Paired devices'}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Grid Margin="0,4,0,4">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{Binding Detail}" Opacity="0.65" FontSize="12"/>
-                                </StackPanel>
-                                <Button Grid.Column="1" Content="{loc:Text 'Remove'}" Tag="{Binding Id}" Click="OnRemove" Padding="12,5"
-                                        VerticalAlignment="Center" AutomationProperties.Name="{loc:Text 'Remove device'}"/>
-                            </Grid>
+                            <Border Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                                    BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,4,0,4">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <WrapPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <Border Visibility="{Binding ConnectedVisibility}" Background="#263FD2E4" BorderBrush="#663FD2E4"
+                                                    BorderThickness="1" CornerRadius="9" Padding="8,2" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Ellipse Width="6" Height="6" Fill="#3FD2E4" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                                    <TextBlock Text="{Binding ConnectedBadge}" FontSize="11" FontWeight="SemiBold" Foreground="#3FD2E4" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding Detail}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="{loc:Text 'Remove'}" helpers:ButtonIcon.Glyph="&#xE74D;" Tag="{Binding Id}" Click="OnRemove" Padding="12,5"
+                                            VerticalAlignment="Center" AutomationProperties.Name="{loc:Text 'Remove device'}"/>
+                                </Grid>
+                            </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -84,13 +115,16 @@
         <Border Style="{StaticResource CardStyle}">
             <StackPanel>
                 <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <StackPanel Margin="0,0,16,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="21" Background="#263FD2E4" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <ui:FontIcon Glyph="&#xE88E;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
                         <TextBlock Text="{loc:Text 'Connect over USB'}" FontSize="16" FontWeight="SemiBold"/>
                         <TextBlock Text="{loc:Text 'Uses adb from the Android SDK platform-tools. On the device, turn on Developer options > USB debugging and allow this PC when asked. The link is set up again after every replug.'}"
                                    Style="{StaticResource HintStyle}" Margin="0,3,0,0"/>
                     </StackPanel>
-                    <ui:ToggleSwitch x:Name="AdbToggle" Grid.Column="1" Toggled="OnAdbToggled"
+                    <ui:ToggleSwitch x:Name="AdbToggle" Grid.Column="2" Toggled="OnAdbToggled"
                                      AutomationProperties.Name="{loc:Text 'Connect over USB'}"/>
                 </Grid>
                 <TextBlock x:Name="AdbStatusText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,4"/>
@@ -98,9 +132,9 @@
                 <TextBlock Text="{loc:Text 'adb location (optional)'}" FontWeight="SemiBold" FontSize="12" Margin="0,12,0,5"/>
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <TextBox x:Name="AdbPathBox" Padding="10,7" LostFocus="OnAdbPathChanged"
+                    <TextBox x:Name="AdbPathBox" Padding="10,7" LostFocus="OnAdbPathChanged" KeyDown="OnAdbPathKeyDown"
                              AutomationProperties.Name="{loc:Text 'adb location (optional)'}"/>
-                    <Button Grid.Column="1" Content="{loc:Text 'Browse…'}" Click="OnBrowseAdb" Padding="12,7" Margin="8,0,0,0"/>
+                    <Button Grid.Column="1" Content="{loc:Text 'Browse…'}" helpers:ButtonIcon.Glyph="&#xE838;" Click="OnBrowseAdb" Padding="12,7" Margin="8,0,0,0"/>
                 </Grid>
                 <TextBlock Margin="0,8,0,0" FontSize="12.5">
                     <Hyperlink x:Name="PlatformToolsLink" NavigateUri="https://developer.android.com/tools/releases/platform-tools" RequestNavigate="OnOpenLink">
@@ -113,11 +147,20 @@
         <!-- Port -->
         <Border Style="{StaticResource CardStyle}">
             <StackPanel>
-                <TextBlock Text="{loc:Text 'Network port'}" FontSize="16" FontWeight="SemiBold"/>
-                <TextBlock Text="{loc:Text 'Devices connect to this TCP port; discovery answers on the next port. Change it only if another program uses it.'}"
-                           Style="{StaticResource HintStyle}" Margin="0,3,0,10"/>
-                <TextBox x:Name="PortBox" Width="120" HorizontalAlignment="Left" Padding="10,7" LostFocus="OnPortChanged"
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="21" Background="#263FD2E4" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <ui:FontIcon Glyph="&#xE968;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{loc:Text 'Network port'}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{loc:Text 'Devices connect to this TCP port; discovery answers on the next port. Change it only if another program uses it.'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Grid>
+                <TextBox x:Name="PortBox" Width="120" HorizontalAlignment="Left" Padding="10,7" LostFocus="OnPortChanged" KeyDown="OnPortKeyDown" TextChanged="OnPortTextEdited"
                          AutomationProperties.Name="{loc:Text 'Network port'}"/>
+                <TextBlock x:Name="PortHintText" Foreground="#FF8A80" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
             </StackPanel>
         </Border>
     </StackPanel>

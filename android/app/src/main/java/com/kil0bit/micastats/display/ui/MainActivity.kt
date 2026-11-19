@@ -49,6 +49,7 @@ private fun DisplayApp(model: AppViewModel) {
     val found by model.discovery.found.collectAsStateWithLifecycle()
     val open by model.open.collectAsStateWithLifecycle()
     val longHistory by model.longHistory.collectAsStateWithLifecycle()
+    val dimmed by model.dimmed.collectAsStateWithLifecycle()
 
     if (picking) {
         PickerScreen(found, model::connect, model::connectUsb, model::connectTyped)
@@ -71,20 +72,50 @@ private fun DisplayApp(model: AppViewModel) {
             if (snapshot != null && target != null) {
                 val name = (s as? ConnectionState.Live)?.pcName ?: target.name
                 val chart = open
-                if (chart != null) {
-                    ChartScreen(chart, longHistory, processes) { model.openChart(null) }
-                } else {
-                    val live = snapshot!!
-                    val subtitle = listOfNotNull(
-                        live.cpu.name.takeIf { it.isNotBlank() },
-                        live.uptimeS?.let { stringResource(R.string.uptime, DashboardModel.uptime(it)) },
-                    ).joinToString(" · ")
-                    DashboardScreen(name, subtitle, target.via, stale, DashboardModel.tiles(live, history, model.tablet, processes),
-                        processes, alert, model.tablet, model::choosePc, model::forgetCurrent, model::openChart)
+                Box(Modifier.fillMaxSize()) {
+                    if (chart != null) {
+                        ChartScreen(chart, longHistory, processes, dimmed) { model.openChart(null) }
+                    } else {
+                        val live = snapshot!!
+                        val subtitle = listOfNotNull(
+                            live.cpu.name.takeIf { it.isNotBlank() },
+                            live.uptimeS?.let { stringResource(R.string.uptime, localizedUptime(it)) },
+                        ).joinToString(" · ")
+                        DashboardScreen(
+                            pcName = name,
+                            subtitle = subtitle,
+                            via = target.via,
+                            stale = stale,
+                            tiles = DashboardModel.tiles(live, history, model.tablet, processes),
+                            processes = processes,
+                            alert = alert,
+                            tablet = model.tablet,
+                            dimmed = dimmed,
+                            onToggleDim = model::toggleDim,
+                            onChoosePc = model::choosePc,
+                            onForget = model::forgetCurrent,
+                            onOpen = model::openChart,
+                        )
+                    }
+                    if (dimmed) {
+                        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.42f)))
+                    }
                 }
             } else {
                 BusyScreen(stringResource(R.string.connecting, target?.name ?: ""), model::choosePc)
             }
         }
+    }
+}
+
+@Composable
+private fun localizedUptime(seconds: Long): String {
+    val minutes = seconds / 60
+    val hours = minutes / 60
+    val days = hours / 24
+    return when {
+        days > 0 -> stringResource(R.string.uptime_days_hours, days, hours % 24)
+        hours > 0 -> stringResource(R.string.uptime_hours_minutes, hours, minutes % 60)
+        else -> stringResource(R.string.uptime_minutes, minutes)
     }
 }

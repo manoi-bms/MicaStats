@@ -136,4 +136,28 @@ class DashboardModelTest {
         assertEquals("840 MB", DashboardModel.memory(840.0))
         assertEquals("1.2 GB", DashboardModel.memory(1228.8))
     }
+
+    @Test
+    fun disk_and_cpu_expose_raw_fields_for_localized_formatting() {
+        val s = snapshot().copy(
+            cpu = Cpu(usage = 50.0, ghz = 4.2, tempC = null),
+            sensors = listOf(Sensor("System (TZ01)", 68.0, "°C")),
+            disk = Disk("0 C:", 12.0, 256.0),
+        )
+        val tiles = DashboardModel.tiles(s, emptyList(), tablet = false, processes = emptyList())
+        val cpu = tiles.first { it.kind == TileKind.Cpu }
+        val disk = tiles.first { it.kind == TileKind.Disk }
+
+        assertEquals("4.2 GHz", cpu.ghzText)
+        assertEquals(68.0, cpu.systemTempC!!, 0.0)
+        assertEquals(256.0, disk.freeGb!!, 0.0)
+    }
+
+    @Test
+    fun section_headings_uppercase_ascii_but_keep_thai_untouched() {
+        assertTrue("Memory".isAscii())
+        assertEquals("MEMORY", "Memory".sectionHeading())
+        assertFalse("หน่วยความจำ".isAscii())
+        assertEquals("หน่วยความจำ", "หน่วยความจำ".sectionHeading())
+    }
 }

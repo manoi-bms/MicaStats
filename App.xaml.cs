@@ -19,6 +19,7 @@ namespace Kil0bitSystemMonitor
 
         private Window? m_dummyWindow;
         private OverlayWindow? m_overlay;
+        internal static OverlayWindow? Overlay => (Current as App)?.m_overlay;
         private Kil0bitSystemMonitor.Services.TelemetryService? m_telemetry;
         private Kil0bitSystemMonitor.Services.ConfigService? m_config;
         private Kil0bitSystemMonitor.Services.MetricsHistory? m_history;

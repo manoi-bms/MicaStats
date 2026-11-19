@@ -116,18 +116,14 @@
                     <!-- Home Section -->
                     <StackPanel x:Name="HomeSection" Visibility="Visible">
                         <StackPanel Margin="0,0,0,32">
-                            <TextBlock Text="{loc:Text 'Welcome'}" FontSize="42" FontWeight="Bold" Foreground="White" Margin="0,0,0,4">
-                                <TextBlock.Effect>
-                                    <DropShadowEffect BlurRadius="8" Color="Black" Opacity="0.3" ShadowDepth="2"/>
-                                </TextBlock.Effect>
-                            </TextBlock>
+                            <TextBlock Text="{loc:Text 'Welcome'}" FontSize="42" FontWeight="Bold" Margin="0,0,0,4"/>
                             <TextBlock Text="{loc:Text 'MicaStats is active and tracking your hardware performance with near-zero overhead.'}"
                                        FontSize="17" Opacity="0.7" TextWrapping="Wrap" MaxWidth="640" />
                         </StackPanel>
 
-                        <UniformGrid Columns="2" HorizontalAlignment="Left">
+                        <UniformGrid Columns="2" HorizontalAlignment="Stretch">
                             <!-- General Card -->
-                            <Button x:Name="HomeGeneralBtn" Click="HomeCard_Click" Tag="General" Width="280" Height="110" Margin="0,0,16,16" Background="Transparent" BorderThickness="0" Padding="0">
+                            <Button x:Name="HomeGeneralBtn" Click="HomeCard_Click" Tag="General" MinHeight="104" Margin="0,0,8,14" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
                                 <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" 
                                         BorderBrush="{DynamicResource SystemControlElevationBorderBrush}" 
                                         BorderThickness="1" 
@@ -139,7 +135,7 @@
                                         </Grid.ColumnDefinitions>
                                         <ui:SymbolIcon Symbol="Setting" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,16,0" VerticalAlignment="Top"/>
                                         <StackPanel Grid.Column="1">
-                                            <TextBlock Text="{loc:Text 'General'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4"/>
+                                            <TextBlock Text="{loc:Text 'General'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4" TextWrapping="Wrap"/>
                                             <TextBlock Text="{loc:Text 'Startup behavior, updates, and core system settings.'}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Grid>
@@ -147,7 +143,7 @@
                             </Button>
 
                             <!-- Monitoring Card -->
-                            <Button x:Name="HomeMonitoringBtn" Click="HomeCard_Click" Tag="Monitoring" Width="280" Height="110" Margin="0,0,0,16" Background="Transparent" BorderThickness="0" Padding="0">
+                            <Button x:Name="HomeMonitoringBtn" Click="HomeCard_Click" Tag="Monitoring" MinHeight="104" Margin="8,0,0,14" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
                                 <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" 
                                         BorderBrush="{DynamicResource SystemControlElevationBorderBrush}" 
                                         BorderThickness="1" 
@@ -159,7 +155,7 @@
                                         </Grid.ColumnDefinitions>
                                         <ui:SymbolIcon Symbol="FourBars" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,16,0" VerticalAlignment="Top"/>
                                         <StackPanel Grid.Column="1">
-                                            <TextBlock Text="{loc:Text 'Monitoring'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4"/>
+                                            <TextBlock Text="{loc:Text 'Monitoring'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4" TextWrapping="Wrap"/>
                                             <TextBlock Text="{loc:Text 'Select CPU, GPU, and Network hardware sensors.'}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Grid>
@@ -167,7 +163,7 @@
                             </Button>
 
                             <!-- Appearance Card -->
-                            <Button x:Name="HomeAppearanceBtn" Click="HomeCard_Click" Tag="Appearance" Width="280" Height="110" Margin="0,0,16,0" Background="Transparent" BorderThickness="0" Padding="0">
+                            <Button x:Name="HomeAppearanceBtn" Click="HomeCard_Click" Tag="Appearance" MinHeight="104" Margin="0,0,8,14" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
                                 <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" 
                                         BorderBrush="{DynamicResource SystemControlElevationBorderBrush}" 
                                         BorderThickness="1" 
@@ -179,15 +175,95 @@
                                         </Grid.ColumnDefinitions>
                                         <ui:SymbolIcon Symbol="Edit" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,16,0" VerticalAlignment="Top"/>
                                         <StackPanel Grid.Column="1">
-                                            <TextBlock Text="{loc:Text 'Appearance'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4"/>
+                                            <TextBlock Text="{loc:Text 'Appearance'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4" TextWrapping="Wrap"/>
                                             <TextBlock Text="{loc:Text 'Customize themes, colors, and font styles.'}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Grid>
                                 </Border>
                             </Button>
 
+                            <!-- MicaPad Card -->
+                            <Button x:Name="HomePadBtn" Click="HomeCard_Click" Tag="MicaPad" MinHeight="104" Margin="8,0,0,14" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
+                                <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                                        BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
+                                        BorderThickness="1"
+                                        Padding="16" CornerRadius="12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ui:FontIcon Glyph="&#xE70B;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,16,0" VerticalAlignment="Top"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="MicaPad" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text 'Notes, Markdown split preview, tracked tasks, and encrypted credentials.'}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </Button>
+
+                            <!-- Phone & tablet display Card -->
+                            <Button x:Name="HomeRemoteDisplayBtn" Click="HomeCard_Click" Tag="RemoteDisplay" MinHeight="104" Margin="0,0,8,14" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
+                                <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                                        BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
+                                        BorderThickness="1"
+                                        Padding="16" CornerRadius="12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ui:FontIcon Glyph="&#xE8EA;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,16,0" VerticalAlignment="Top"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{loc:Text 'Phone &amp; tablet display'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text 'Turn an Android phone or tablet into a live hardware dashboard.'}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </Button>
+
+                            <!-- Meeting Card -->
+                            <Button x:Name="HomeMeetingBtn" Click="HomeCard_Click" Tag="Meeting" MinHeight="104" Margin="8,0,0,14" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
+                                <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                                        BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
+                                        BorderThickness="1"
+                                        Padding="16" CornerRadius="12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ui:FontIcon Glyph="&#xE720;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,16,0" VerticalAlignment="Top"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{loc:Text 'Meeting'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text 'Configure speech recognition and voice synthesis for meetings.'}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </Button>
+
+                            <!-- AI Card -->
+                            <Button x:Name="HomeAiBtn" Click="HomeCard_Click" Tag="AI" MinHeight="104" Margin="0,0,8,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
+                                <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                                        BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
+                                        BorderThickness="1"
+                                        Padding="16" CornerRadius="12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ui:FontIcon Glyph="&#xE8BD;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,16,0" VerticalAlignment="Top"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{loc:Text 'AI'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text 'Ask MicaStats about this PC and connect local MCP tools.'}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </Button>
+
                             <!-- About Card -->
-                            <Button x:Name="HomeAboutBtn" Click="HomeCard_Click" Tag="About" Width="280" Height="110" Background="Transparent" BorderThickness="0" Padding="0">
+                            <Button x:Name="HomeAboutBtn" Click="HomeCard_Click" Tag="About" MinHeight="104" Margin="8,0,0,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
                                 <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" 
                                         BorderBrush="{DynamicResource SystemControlElevationBorderBrush}" 
                                         BorderThickness="1" 
@@ -199,7 +275,7 @@
                                         </Grid.ColumnDefinitions>
                                         <ui:SymbolIcon Symbol="Help" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,16,0" VerticalAlignment="Top"/>
                                         <StackPanel Grid.Column="1">
-                                            <TextBlock Text="{loc:Text 'About'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4"/>
+                                            <TextBlock Text="{loc:Text 'About'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4" TextWrapping="Wrap"/>
                                             <TextBlock Text="{loc:Text 'Version info, documentation, and support links.'}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Grid>
@@ -399,6 +475,28 @@
                                 </Grid>
                             </Border>
                         </Grid>
+
+                        <!-- Factory Reset -->
+                        <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                                BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
+                                BorderThickness="1" CornerRadius="8" Margin="0,4,0,0" Padding="20,16">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ui:FontIcon Glyph="&#xE777;" FontSize="20" Foreground="#FF7A7A" Margin="0,0,20,0" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="{loc:Text 'Factory Reset'}" FontWeight="SemiBold" FontSize="15"/>
+                                    <TextBlock Text="{loc:Text 'Revert monitoring, general, and appearance preferences to their original defaults.'}" Opacity="0.6" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <WrapPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <Button x:Name="ResetAppBtn" Content="{loc:Text 'Reset All Settings'}" helpers:ButtonIcon.Glyph="&#xE777;" Click="ResetApp_Click"
+                                            Foreground="#FF7A7A" Padding="14,7" ui:ControlHelper.CornerRadius="4"/>
+                                </WrapPanel>
+                            </Grid>
+                        </Border>
                     </StackPanel>
 
                     <!-- Monitoring Section -->
@@ -1828,24 +1926,18 @@
         <Border Grid.Row="1" Padding="24,16" Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}" BorderBrush="{DynamicResource SystemControlElevationBorderBrush}" BorderThickness="0,1,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <Button x:Name="QuitBtn" Grid.Column="0" Content="{loc:Text 'Quit Application'}" helpers:ButtonIcon.Glyph="&#xE7E8;" Click="QuitButton_Click"
-                        Style="{StaticResource AccentButtonStyle}"
-                        Background="#D32F2F" Foreground="White" 
+                        Foreground="#FF7A7A"
                         HorizontalAlignment="Left" Padding="16,8" ui:ControlHelper.CornerRadius="4"/>
-                
-                <Button x:Name="ResetAppBtn" Grid.Column="1" Click="ResetApp_Click" 
-                        Foreground="#FF6666"
-                        HorizontalAlignment="Center" Padding="16,8" ui:ControlHelper.CornerRadius="4">
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Symbol="Refresh" Margin="0,0,8,0" />
-                        <TextBlock Text="{loc:Text 'Reset All Settings'}" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
+
+                <TextBlock Grid.Column="1" Text="{loc:Text 'Changes apply and save automatically.'}"
+                           Opacity="0.65" FontSize="12" Margin="16,0" TextAlignment="Center"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"/>
 
                 <Button x:Name="SaveCloseBtn" Grid.Column="2" Content="{loc:Text 'Save &amp; Close'}" helpers:ButtonIcon.Glyph="&#xE74E;" Click="SaveButton_Click"
                         Style="{StaticResource AccentButtonStyle}"

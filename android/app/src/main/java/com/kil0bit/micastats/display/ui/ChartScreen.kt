@@ -2,7 +2,6 @@ package com.kil0bit.micastats.display.ui
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,22 +32,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kil0bit.micastats.display.R
 import com.kil0bit.micastats.display.protocol.Proc
 import com.kil0bit.micastats.display.protocol.Snapshot
+import java.util.Locale
 
 private val Windows = listOf(60, 300, 600)
 
@@ -57,22 +52,25 @@ private val Windows = listOf(60, 300, 600)
  * gridlines, and the numbers that matter beside it. Back or the arrow returns to the dashboard.
  */
 @Composable
-fun ChartScreen(kind: TileKind, samples: List<Snapshot>, processes: List<Proc>, onClose: () -> Unit) {
+fun ChartScreen(kind: TileKind, samples: List<Snapshot>, processes: List<Proc>, dimmed: Boolean = false, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
-    KeepScreenOnAndImmersive()
+    KeepScreenOnAndImmersive(dimmed = dimmed)
     var window by rememberSaveable { mutableIntStateOf(60) }
     val data = ChartModel.of(kind, samples, window)
-    val (color, glyph) = when (kind) {
-        TileKind.Cpu -> Palette.Cpu to Glyphs.Cpu
-        TileKind.Gpu -> Palette.Gpu to Glyphs.Gpu
-        TileKind.Ram -> Palette.Memory to Glyphs.Memory
-        TileKind.Network -> Palette.Network to Glyphs.Network
-        TileKind.Disk -> Palette.Disk to Glyphs.Disk
-        TileKind.Battery -> Palette.Battery to Glyphs.Battery
-        TileKind.Processes -> Palette.Processes to Glyphs.Processes
-        TileKind.Sensors -> Palette.Sensors to Glyphs.Sensors
+    val accent = kind.accent()
+    val color = accent.bright
+    val glyph = when (kind) {
+        TileKind.Cpu -> Glyphs.Cpu
+        TileKind.Gpu -> Glyphs.Gpu
+        TileKind.Ram -> Glyphs.Memory
+        TileKind.Network -> Glyphs.Network
+        TileKind.Disk -> Glyphs.Disk
+        TileKind.Battery -> Glyphs.Battery
+        TileKind.Processes -> Glyphs.Processes
+        TileKind.Sensors -> Glyphs.Sensors
     }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val cardShape = RoundedCornerShape(18.dp)
     Column(
         Modifier
             .fillMaxSize()
@@ -83,11 +81,12 @@ fun ChartScreen(kind: TileKind, samples: List<Snapshot>, processes: List<Proc>, 
             IconButton(onClick = onClose) {
                 Icon(Glyphs.Chevron, stringResource(R.string.back), tint = Palette.Muted, modifier = Modifier.rotate(180f))
             }
-            Box(Modifier.size(30.dp).clip(CircleShape).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                Icon(glyph, null, tint = color, modifier = Modifier.size(17.dp))
+            Orb(accent, Modifier.size(30.dp)) {
+                Icon(glyph, null, tint = Color.White, modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.width(10.dp))
-            Text(title(kind), color = Palette.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(title(kind), color = Palette.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (data.series.isNotEmpty()) Windows.forEach { seconds ->
                 val selected = seconds == window
                 Text(
@@ -98,23 +97,40 @@ fun ChartScreen(kind: TileKind, samples: List<Snapshot>, processes: List<Proc>, 
                         .padding(start = 6.dp)
                         .clip(RoundedCornerShape(50))
                         .background(if (selected) color else Palette.TileHigh)
+                        .border(1.dp, if (selected) color else Palette.Outline, RoundedCornerShape(50))
                         .clickable { window = seconds }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
         }
         val body: @Composable (Modifier) -> Unit = { m ->
-            Box(m.clip(RoundedCornerShape(18.dp)).background(Palette.Tile).border(1.dp, Palette.Outline, RoundedCornerShape(18.dp)).padding(14.dp)) {
+            Box(
+                m.raised(18.dp, accent.deep)
+                    .clip(cardShape)
+                    .background(Palette.CardFace)
+                    .border(1.dp, Palette.Bevel, cardShape)
+                    .padding(14.dp),
+            ) {
                 when {
-                    kind == TileKind.Processes -> ListBody(processes.map { "${it.name}|${"%.1f".format(it.cpu)}%  ·  ${"%.0f".format(it.ramMb)} MB" })
-                    kind == TileKind.Sensors -> ListBody(samples.lastOrNull()?.sensors?.map { "${it.name}|${"%.1f".format(it.value)} ${it.unit}" } ?: emptyList())
-                    else -> BigChart(data, kind.accent(), Modifier.fillMaxSize())
+                    kind == TileKind.Processes -> ListBody(processes.map {
+                        "${it.name}|${"%.1f".format(Locale.US, it.cpu)}%  ·  ${DashboardModel.memory(it.ramMb)}"
+                    })
+                    kind == TileKind.Sensors -> ListBody(samples.lastOrNull()?.sensors?.map {
+                        "${it.name}|${"%.1f".format(Locale.US, it.value)} ${it.unit}"
+                    } ?: emptyList())
+                    else -> BigChart(data, accent, Modifier.fillMaxSize())
                 }
             }
         }
         val stats: @Composable (Modifier) -> Unit = { m ->
             Column(m.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                data.stats.forEach { stat -> StatRow(stat, if (stat.kind == StatKind.Up || stat.kind == StatKind.PeakUp) Palette.Processes else color) }
+                data.stats.forEach { stat ->
+                    val dotColor = when (stat.kind) {
+                        StatKind.Up, StatKind.PeakUp, StatKind.System -> Palette.Red
+                        else -> color
+                    }
+                    StatRow(stat, dotColor)
+                }
             }
         }
         if (landscape) {
@@ -145,18 +161,20 @@ private fun title(kind: TileKind) = stringResource(
 
 @Composable
 private fun StatRow(stat: Stat, color: Color) {
+    val shape = RoundedCornerShape(12.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Palette.Tile)
-            .border(1.dp, Palette.Outline, RoundedCornerShape(12.dp))
+            .clip(shape)
+            .background(Palette.CardFace)
+            .border(1.dp, Palette.Bevel, shape)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(10.dp))
-        Text(statName(stat.kind), color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(statName(stat.kind), color = Palette.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp))
         Text(stat.value, color = Palette.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -195,8 +213,9 @@ private fun ListBody(rows: List<String>) {
         rows.forEach { row ->
             val (name, value) = row.split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, color = Palette.Ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text(value, color = Palette.Muted, fontSize = 14.sp)
+                Text(name, color = Palette.Ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp))
+                Text(value, color = Palette.Muted, fontSize = 14.sp, maxLines = 1)
             }
         }
     }
@@ -212,14 +231,23 @@ private fun BigChart(data: ChartData, accent: Accent, modifier: Modifier) {
     val second = data.series.firstOrNull { it.secondary }?.values ?: emptyList()
     val bars = main.size.coerceIn(2, 120)
     if (!data.percent) {
-        MirrorGraph(second, main, accent, modifier, bars = bars)
+        val peak = data.max.coerceAtLeast(64.0 * 1024)
+        val peakLabel = DashboardModel.rate(peak)
+        Row(modifier) {
+            MirrorGraph(second, main, accent, Modifier.weight(1f).fillMaxHeight(), bars = bars)
+            Column(Modifier.fillMaxHeight().padding(start = 8.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.SpaceBetween) {
+                Text("↑ $peakLabel", color = Palette.Red.copy(alpha = 0.85f), fontSize = 10.sp, textAlign = TextAlign.End)
+                Text("0", color = Palette.Faint, fontSize = 10.sp, textAlign = TextAlign.End)
+                Text("↓ $peakLabel", color = accent.bright.copy(alpha = 0.85f), fontSize = 10.sp, textAlign = TextAlign.End)
+            }
+        }
         return
     }
     Row(modifier) {
         BarGraph(main, accent, Modifier.weight(1f).fillMaxHeight(), max = data.max, stacked = second, bars = bars)
-        Column(Modifier.fillMaxHeight().padding(start = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.fillMaxHeight().padding(start = 8.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.SpaceBetween) {
             for (q in 4 downTo 0) {
-                Text("%.0f%%".format(data.max * q / 4), color = Palette.Faint, fontSize = 10.sp)
+                Text("%.0f%%".format(Locale.US, data.max * q / 4), color = Palette.Faint, fontSize = 10.sp, textAlign = TextAlign.End)
             }
         }
     }

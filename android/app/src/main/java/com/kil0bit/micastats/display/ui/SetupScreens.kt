@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -30,18 +31,25 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -99,8 +107,8 @@ private fun ChoiceRow(icon: ImageVector, tint: Color, title: String, detail: Str
         Modifier
             .fillMaxWidth()
             .clip(CardShape)
-            .background(Palette.Tile)
-            .border(1.dp, Palette.Outline, CardShape)
+            .background(Palette.CardFace)
+            .border(1.dp, Palette.Bevel, CardShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -121,9 +129,17 @@ private fun ChoiceRow(icon: ImageVector, tint: Color, title: String, detail: Str
 private fun SmallSpinner() = CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Palette.Accent)
 
 @Composable
-private fun SectionLabel(text: String) =
-    Text(text.uppercase(), color = Palette.Faint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
-        modifier = Modifier.padding(top = 6.dp))
+private fun SectionLabel(text: String) {
+    val ascii = text.isAscii()
+    Text(
+        text.sectionHeading(),
+        color = Palette.Faint,
+        fontSize = if (ascii) 11.sp else 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = if (ascii) 1.sp else 0.sp,
+        modifier = Modifier.padding(top = 6.dp),
+    )
+}
 
 @Composable
 fun PickerScreen(found: List<PcTarget>, onPick: (PcTarget) -> Unit, onUsb: () -> Unit, onTyped: (String) -> Boolean) {
@@ -154,7 +170,8 @@ fun PickerScreen(found: List<PcTarget>, onPick: (PcTarget) -> Unit, onUsb: () ->
             isError = bad,
             shape = CardShape,
             colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Palette.Outline, focusedBorderColor = Palette.Accent),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { if (address.isNotBlank()) bad = !onTyped(address) }),
             modifier = Modifier.fillMaxWidth(),
         )
         Button(onClick = { bad = !onTyped(address) }, enabled = address.isNotBlank(), modifier = Modifier.fillMaxWidth().height(48.dp)) {
@@ -167,7 +184,7 @@ fun PickerScreen(found: List<PcTarget>, onPick: (PcTarget) -> Unit, onUsb: () ->
 fun BusyScreen(message: String, onChoosePc: () -> Unit) {
     Page {
         Row(
-            Modifier.fillMaxWidth().clip(CardShape).background(Palette.Tile).border(1.dp, Palette.Outline, CardShape).padding(18.dp),
+            Modifier.fillMaxWidth().clip(CardShape).background(Palette.CardFace).border(1.dp, Palette.Bevel, CardShape).padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Palette.Accent)
@@ -178,16 +195,31 @@ fun BusyScreen(message: String, onChoosePc: () -> Unit) {
     }
 }
 
-/** Six boxes that fill as digits are typed; one hidden text field behind them. */
+/** Six boxes that fill as digits are typed; one hidden text field behind them, auto-focused on entry. */
 @Composable
 private fun CodeBoxes(code: String, onChange: (String) -> Unit) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
     BasicTextField(
         value = code,
         onValueChange = { onChange(it.filter(Char::isDigit).take(6)) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
         singleLine = true,
+        modifier = Modifier.focusRequester(focusRequester),
         decorationBox = {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        focusRequester.requestFocus()
+                        keyboard?.show()
+                    },
+            ) {
                 repeat(6) { i ->
                     val filled = i < code.length
                     val active = i == code.length
@@ -196,8 +228,8 @@ private fun CodeBoxes(code: String, onChange: (String) -> Unit) {
                             .weight(1f)
                             .height(58.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Palette.Tile)
-                            .border(if (active) 2.dp else 1.dp, if (active) Palette.Accent else Palette.Outline, RoundedCornerShape(12.dp)),
+                            .background(Palette.CardFace)
+                            .border(if (active) 2.dp else 1.dp, if (active) SolidColor(Palette.Accent) else Palette.Bevel, RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(if (filled) code[i].toString() else "", color = Palette.Ink, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
@@ -211,7 +243,7 @@ private fun CodeBoxes(code: String, onChange: (String) -> Unit) {
 @Composable
 private fun CheckCodeCard(check: String) {
     Row(
-        Modifier.fillMaxWidth().clip(CardShape).background(Palette.Tile).border(1.dp, Palette.Outline, CardShape).padding(16.dp),
+        Modifier.fillMaxWidth().clip(CardShape).background(Palette.CardFace).border(1.dp, Palette.Bevel, CardShape).padding(16.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Icon(Glyphs.Shield, null, tint = Palette.Memory, modifier = Modifier.size(22.dp))
@@ -236,7 +268,14 @@ fun PairScreen(pcName: String, check: String, enterCode: Boolean, attemptsLeft: 
                 Text(stringResource(R.string.waiting_short), color = Palette.Muted, fontSize = 13.sp)
             }
         } else {
-            CodeBoxes(code) { code = it }
+            CodeBoxes(code) { next ->
+                if (next.length == 6 && code.length < 6) {
+                    code = ""
+                    onCode(next)
+                } else {
+                    code = next
+                }
+            }
             if (wrong) Text(stringResource(R.string.wrong_code, attemptsLeft ?: 0), color = Palette.Amber, fontSize = 14.sp)
             Button(
                 onClick = { onCode(code); code = "" }, enabled = code.length == 6,

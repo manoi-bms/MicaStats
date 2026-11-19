@@ -70,4 +70,14 @@
     <string name="stat_load">โหลด</string>
     <string name="uptime">เปิดมา %1$s</string>
     <string name="stat_available">ว่าง</string>
+    <string name="disk_free">ว่าง %1$s GB</string>
+    <string name="system_temp_short">ระบบ %1$s</string>
+    <string name="uptime_days_hours">%1$d วัน %2$d ชม.</string>
+    <string name="uptime_hours_minutes">%1$d ชม. %2$d นาที</string>
+    <string name="uptime_minutes">%1$d นาที</string>
+    <string name="dim_screen">ลดแสงหน้าจอ</string>
+    <string name="bright_screen">ความสว่างปกติ</string>
+    <string name="forget_confirm_title">ลืม %1$s หรือไม่?</string>
+    <string name="forget_confirm_body">คุณจะต้องจับคู่อีกครั้งบนพีซีเมื่อเชื่อมต่อครั้งถัดไป</string>
+    <string name="cancel">ยกเลิก</string>
 </resources>

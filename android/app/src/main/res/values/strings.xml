@@ -71,4 +71,14 @@
     <string name="stat_load">Load</string>
     <string name="uptime">up %1$s</string>
     <string name="stat_available">Free</string>
+    <string name="disk_free">%1$s GB free</string>
+    <string name="system_temp_short">System %1$s</string>
+    <string name="uptime_days_hours">%1$dd %2$dh</string>
+    <string name="uptime_hours_minutes">%1$dh %2$dm</string>
+    <string name="uptime_minutes">%1$dm</string>
+    <string name="dim_screen">Dim screen</string>
+    <string name="bright_screen">Normal brightness</string>
+    <string name="forget_confirm_title">Forget %1$s?</string>
+    <string name="forget_confirm_body">You will need to pair again on the PC next time you connect.</string>
+    <string name="cancel">Cancel</string>
 </resources>

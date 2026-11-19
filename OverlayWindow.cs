@@ -1872,6 +1872,7 @@ namespace Kil0bitSystemMonitor
                     IntPtr hMenu = CreatePopupMenu();
                     AppendMenu(hMenu, 0, 1010, UiText.Tr("Show Stats Panel"));
                     AppendMenu(hMenu, 0, 1040, UiText.Tr("Diagnostics…"));
+                    AppendMenu(hMenu, 0, 1042, UiText.Tr("Hardware…"));
                     // Offered here because this is where a person reaches the instant after a
                     // stall: the rolling window still holds what just happened, and a few
                     // seconds later it will not.
@@ -1945,6 +1946,7 @@ namespace Kil0bitSystemMonitor
                     else if (ch == 1023) Services.Capture.CaptureService.Start(Services.Capture.CaptureMode.AllScreens, _config.Config, _dispatcher, fromMenu: true);
                     else if (ch == 1024) Services.Capture.CaptureService.Start(Services.Capture.CaptureMode.Scrolling, _config.Config, _dispatcher, fromMenu: true);
                     else if (ch == 1040) _dispatcher.BeginInvoke(() => DiagnosticsWindow.ShowDiagnostics());
+                    else if (ch == 1042) _dispatcher.BeginInvoke(() => HardwareInfoWindow.ShowHardware());
                     else if (ch == 1041) _dispatcher.BeginInvoke(() => App.RecordSlowdownNow());
                     else if (ch == 1030) ShowDesktop();
                     else if (ch == 1031) _dispatcher.BeginInvoke(() => { App.OpenSettings(_viewModel, _config); App.SettingsWindow?.SelectSection("Updates"); });

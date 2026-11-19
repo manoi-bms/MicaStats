@@ -27,6 +27,10 @@ data class TileModel(
     val battery: BatteryNote = BatteryNote.None,
     /** The firmware's "System" temperature, shown on the CPU tile when the CPU's own is unknown. */
     val systemTempC: Double? = null,
+    /** CPU clock label ("4.2 GHz" or "— GHz"), kept separate so systemTempC can localize cleanly. */
+    val ghzText: String = "",
+    /** Disk free space in GB when known, so the screen can localize "X GB free". */
+    val freeGb: Double? = null,
     /** A second series drawn with the first: kernel time on CPU, upload on network. */
     val secondary: List<Double> = emptyList(),
     /** Each logical core's load now, for the CPU card's core rings. */
@@ -46,11 +50,13 @@ object DashboardModel {
         // The PC reads the CPU die only through a monitoring tool; without one, the firmware's
         // "System" zone is the honest next best thing, and it is labelled as such.
         val system = if (s.cpu.tempC == null) s.sensors.firstOrNull { it.name.startsWith("System") && it.unit == "°C" }?.value else null
+        val ghz = s.cpu.ghz?.let { "%.1f GHz".f(it) } ?: "$DASH GHz"
         val cpuTemp = s.cpu.tempC?.let { "%.0f°C".f(it) } ?: system?.let { "System %.0f°C".f(it) } ?: "$DASH°C"
         val tiles = mutableListOf(
             TileModel(TileKind.Cpu, pct(s.cpu.usage),
-                listOf(s.cpu.ghz?.let { "%.1f GHz".f(it) } ?: "$DASH GHz", cpuTemp).joinToString(" · "),
-                history.map { it.cpu.usage }, "cpu" in hot, percent = s.cpu.usage, systemTempC = system,
+                listOf(ghz, cpuTemp).joinToString(" · "),
+                history.map { it.cpu.usage }, "cpu" in hot, percent = s.cpu.usage,
+                systemTempC = if (s.cpu.tempC == null) system else null, ghzText = ghz,
                 secondary = if (s.cpu.system != null) history.map { it.cpu.system ?: 0.0 } else emptyList(),
                 cores = s.cpu.cores,
                 stats = s.cpu.system?.let { sys ->
@@ -79,7 +85,7 @@ object DashboardModel {
                 history.map { it.net.downBps }, label = s.net.adapter, secondary = history.map { it.net.upBps }),
             s.disk?.let {
                 TileModel(TileKind.Disk, pct(it.activity), "%.0f GB free".f(it.freeGb), history.mapNotNull { h -> h.disk?.activity },
-                    "disk" in hot, label = diskLabel(it.name), percent = it.activity)
+                    "disk" in hot, label = diskLabel(it.name), percent = it.activity, freeGb = it.freeGb)
             } ?: TileModel(TileKind.Disk, DASH, DASH),
         )
         val battery = s.battery?.let {

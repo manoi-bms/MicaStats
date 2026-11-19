@@ -11,7 +11,7 @@
     WindowStyle="None"
     ResizeMode="NoResize"
     ShowInTaskbar="False"
-    SizeToContent="{loc:Text 'Height'}"
+    SizeToContent="Height"
     Width="372"
     MaxHeight="880"
     ShowActivated="True"

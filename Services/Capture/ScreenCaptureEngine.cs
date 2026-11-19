@@ -324,6 +324,22 @@ namespace Kil0bitSystemMonitor.Services.Capture
             }
         }
 
+        /// <summary>Copies recognized OCR text onto the Windows clipboard safely.</summary>
+        public static bool CopyTextToClipboard(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            try
+            {
+                System.Windows.Clipboard.SetDataObject(text, copy: true);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                DiagnosticsLog.Error("capture", "Clipboard text copy failed", ex);
+                return false;
+            }
+        }
+
         // ----- Native ------------------------------------------------------------------------
 
         private static PixelRect ToPixelRect(RECT r) => PixelRect.FromEdges(r.left, r.top, r.right, r.bottom);

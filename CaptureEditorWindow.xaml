@@ -193,6 +193,17 @@
                     <ComboBoxItem Content="{loc:Text 'Blur'}" />
                     <ComboBoxItem Content="{loc:Text 'Solid'}" />
                 </ComboBox>
+
+                <Rectangle Width="1" Height="24" Fill="#26FFFFFF" Margin="10,0,8,0" />
+                <Button x:Name="OcrButton" Style="{StaticResource ActionButton}" Click="OnToggleOcr"
+                        Margin="0" VerticalAlignment="Center"
+                        ToolTip="{loc:Text 'Extract text from capture (O)'}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8D2;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="12.5" Margin="0,0,5,0" Foreground="#3FD2E4" VerticalAlignment="Center" />
+                        <TextBlock Text="{loc:Text 'Extract Text'}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
             </WrapPanel>
         </Border>
 
@@ -270,20 +281,211 @@
             </Grid>
         </Border>
 
-        <!-- Canvas -->
+        <!-- Canvas + Optional OCR Drawer -->
         <Grid Background="#08080C">
-            <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                          Padding="16" PreviewMouseWheel="OnScrollerWheel">
-                <ctrl:AnnotationCanvas x:Name="Canvas" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </ScrollViewer>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="320" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="OcrDrawerColumn" Width="0" />
+            </Grid.ColumnDefinitions>
 
-            <!-- In-place text entry, positioned over the canvas when the text tool is used. -->
-            <Canvas x:Name="TextLayer" IsHitTestVisible="True">
-                <TextBox x:Name="TextEntry" Visibility="Collapsed" MinWidth="160" FontSize="15"
-                         Background="#F0141420" Foreground="White" BorderBrush="#3FD2E4" BorderThickness="1"
-                         CaretBrush="White" Padding="5,3"
-                         KeyDown="OnTextEntryKey" LostFocus="OnTextEntryLostFocus" />
-            </Canvas>
+            <Grid Grid.Column="0">
+                <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                              Padding="16" PreviewMouseWheel="OnScrollerWheel">
+                    <ctrl:AnnotationCanvas x:Name="Canvas" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </ScrollViewer>
+
+                <!-- In-place text entry, positioned over the canvas when the text tool is used. -->
+                <Canvas x:Name="TextLayer" IsHitTestVisible="True">
+                    <TextBox x:Name="TextEntry" Visibility="Collapsed" MinWidth="160" FontSize="15"
+                             Background="#F0141420" Foreground="White" BorderBrush="#3FD2E4" BorderThickness="1"
+                             CaretBrush="White" Padding="5,3"
+                             KeyDown="OnTextEntryKey" LostFocus="OnTextEntryLostFocus" />
+                </Canvas>
+            </Grid>
+
+            <GridSplitter x:Name="OcrSplitter"
+                          Grid.Column="1"
+                          Width="6"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Stretch"
+                          Background="#14FFFFFF"
+                          ShowsPreview="False"
+                          Visibility="Collapsed"
+                          AutomationProperties.Name="{loc:Text 'Resize OCR pane'}" />
+
+            <!-- Right-hand OCR Inspector Drawer -->
+            <Border x:Name="OcrDrawer"
+                    Grid.Column="2"
+                    Background="#F214141C"
+                    BorderBrush="#24FFFFFF"
+                    BorderThickness="1,0,0,0"
+                    Padding="12,10"
+                    Visibility="Collapsed">
+                <DockPanel>
+                    <!-- Drawer Header -->
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right"
+                                Style="{StaticResource ActionButton}"
+                                Margin="6,0,0,0"
+                                Padding="6,3"
+                                Click="OnCloseOcrDrawer"
+                                ToolTip="{loc:Text 'Close OCR panel'}"
+                                AutomationProperties.Name="{loc:Text 'Close OCR panel'}">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="11" />
+                        </Button>
+                        <Border DockPanel.Dock="Right"
+                                Background="#1FFFFFFF"
+                                CornerRadius="8"
+                                Padding="7,2"
+                                VerticalAlignment="Center">
+                            <TextBlock x:Name="OcrStatsBadge"
+                                       Text="—"
+                                       FontSize="10.5"
+                                       Foreground="#B8EDEDF2" />
+                        </Border>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE8D2;"
+                                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                       FontSize="12.5"
+                                       Foreground="#3FD2E4"
+                                       Margin="0,0,6,0"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{loc:Text 'EXTRACTED TEXT'}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="#CFEDEDF2"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- Engine / Language Selector + Re-scan + Highlight Toggle -->
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="OcrLanguageCombo"
+                                      Grid.Column="0"
+                                      DisplayMemberPath="DisplayName"
+                                      SelectedValuePath="Tag"
+                                      SelectionChanged="OnOcrLanguageChanged"
+                                      AutomationProperties.Name="{loc:Text 'OCR language or engine'}" />
+                            <Button x:Name="OcrRescanButton"
+                                    Grid.Column="1"
+                                    Style="{StaticResource ActionButton}"
+                                    Margin="6,0,0,0"
+                                    Click="OnRescanOcr"
+                                    ToolTip="{loc:Text 'Re-scan current view (respects crop &amp; redactions)'}"
+                                    AutomationProperties.Name="{loc:Text 'Re-scan text'}">
+                                <TextBlock Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" />
+                            </Button>
+                        </Grid>
+
+                        <CheckBox x:Name="OcrHighlightBoxesCheck"
+                                  Content="{loc:Text 'Highlight detected lines on image'}"
+                                  Foreground="#CFEDEDF2"
+                                  FontSize="11.5"
+                                  IsChecked="True"
+                                  Checked="OnOcrHighlightToggled"
+                                  Unchecked="OnOcrHighlightToggled" />
+                    </StackPanel>
+
+                    <!-- Optional Warning / Language Pack Tip Banner -->
+                    <Border x:Name="OcrNoticeBanner"
+                            DockPanel.Dock="Top"
+                            Background="#22E8A53C"
+                            BorderBrush="#55E8A53C"
+                            BorderThickness="1"
+                            CornerRadius="7"
+                            Padding="9,7"
+                            Margin="0,0,0,8"
+                            Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock x:Name="OcrNoticeText"
+                                       FontSize="11"
+                                       Foreground="#F5D08A"
+                                       TextWrapping="Wrap" />
+                            <WrapPanel Margin="0,5,0,0">
+                                <Button x:Name="OcrLanguageSettingsButton"
+                                        Style="{StaticResource ActionButton}"
+                                        Content="{loc:Text 'Windows Language Settings…'}"
+                                        Click="OnOpenWindowsLanguageSettings"
+                                        Margin="0,0,6,0"
+                                        Visibility="Collapsed" />
+                                <Button x:Name="OcrOpenAiSettingsButton"
+                                        Style="{StaticResource ActionButton}"
+                                        Content="{loc:Text 'AI Settings…'}"
+                                        Click="OnOpenAiSettings"
+                                        Visibility="Collapsed" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <ProgressBar x:Name="OcrBusyBar"
+                                 DockPanel.Dock="Top"
+                                 Height="3"
+                                 IsIndeterminate="True"
+                                 Margin="0,0,0,6"
+                                 Visibility="Collapsed" />
+
+                    <!-- Drawer Bottom Actions -->
+                    <WrapPanel DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <Button x:Name="OcrOpenInPadButton"
+                                Style="{StaticResource ActionButton}"
+                                Click="OnOpenOcrInPad"
+                                ToolTip="{loc:Text 'Open extracted text in a new MicaPad note'}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE70B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                           FontSize="11.5" Margin="0,0,5,0" />
+                                <TextBlock Text="{loc:Text 'Open in MicaPad'}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="OcrCopyTextButton"
+                                Style="{StaticResource PrimaryButton}"
+                                Margin="0"
+                                Click="OnCopyOcrText"
+                                ToolTip="{loc:Text 'Copy extracted text to clipboard'}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8C8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                           FontSize="11.5" Margin="0,0,5,0" />
+                                <TextBlock Text="{loc:Text 'Copy Text'}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+
+                    <!-- Editable Extracted Text Area -->
+                    <Grid>
+                        <TextBox x:Name="OcrResultTextBox"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Disabled"
+                                 Background="#101016"
+                                 Foreground="#F0EDEDF2"
+                                 BorderBrush="#26FFFFFF"
+                                 BorderThickness="1"
+                                 CaretBrush="White"
+                                 Padding="9,8"
+                                 FontSize="12.5"
+                                 FontFamily="Segoe UI Variable Text, Segoe UI"
+                                 TextChanged="OnOcrResultTextChanged"
+                                 AutomationProperties.Name="{loc:Text 'Extracted text'}" />
+                        <TextBlock x:Name="OcrEmptyText"
+                                   Text="{loc:Text 'No text detected in this capture.'}"
+                                   IsHitTestVisible="False"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   FontSize="11.5"
+                                   Foreground="#80E9EDF2"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   MaxWidth="240"
+                                   Visibility="Collapsed" />
+                    </Grid>
+                </DockPanel>
+            </Border>
         </Grid>
     </DockPanel>
 </Window>

@@ -14,6 +14,7 @@ namespace Kil0bitSystemMonitor.Services.Capture
         CaptureWindow,
         CaptureScreen,
         CaptureScrolling,
+        CaptureOcr,
         Pad,
         Ai,
     }
@@ -99,6 +100,7 @@ namespace Kil0bitSystemMonitor.Services.Capture
                 plan.Add(new HotkeyPlan(cfg.CaptureHotkeyWindow, "capture", nameof(CaptureMode.ActiveWindow), HotkeyTarget.CaptureWindow));
                 plan.Add(new HotkeyPlan(cfg.CaptureHotkeyFullScreen, "capture", nameof(CaptureMode.Screen), HotkeyTarget.CaptureScreen));
                 plan.Add(new HotkeyPlan(cfg.CaptureHotkeyScrolling, "capture", nameof(CaptureMode.Scrolling), HotkeyTarget.CaptureScrolling));
+                plan.Add(new HotkeyPlan(cfg.CaptureHotkeyOcr, "capture", nameof(CaptureMode.Ocr), HotkeyTarget.CaptureOcr));
             }
 
             if (!string.IsNullOrWhiteSpace(cfg.PadHotkey))
@@ -116,6 +118,7 @@ namespace Kil0bitSystemMonitor.Services.Capture
             HotkeyTarget.CaptureWindow => () => CaptureService.Start(CaptureMode.ActiveWindow, _config(), _dispatcher),
             HotkeyTarget.CaptureScreen => () => CaptureService.Start(CaptureMode.Screen, _config(), _dispatcher),
             HotkeyTarget.CaptureScrolling => () => CaptureService.Start(CaptureMode.Scrolling, _config(), _dispatcher),
+            HotkeyTarget.CaptureOcr => () => CaptureService.Start(CaptureMode.Ocr, _config(), _dispatcher),
             // Queued, not called: the handler runs inside WndProc, and opening a window there would re-enter it.
             HotkeyTarget.Pad => () => _dispatcher.BeginInvoke(_openPad),
             HotkeyTarget.Ai => () => _dispatcher.BeginInvoke(_openAi),

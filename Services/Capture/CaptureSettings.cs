@@ -18,6 +18,8 @@ namespace Kil0bitSystemMonitor.Services.Capture
         AllScreens,
         /// <summary>A picked area, scrolled from top to bottom and joined into one tall image.</summary>
         Scrolling,
+        /// <summary>Pick a region or window and extract its visible text via OCR.</summary>
+        Ocr,
     }
 
     /// <summary>
@@ -36,6 +38,7 @@ namespace Kil0bitSystemMonitor.Services.Capture
         public bool OpenEditor { get; init; } = true;
         public int DelaySeconds { get; init; }
         public RedactStyle RedactStyle { get; init; } = RedactStyle.Pixelate;
+        public string OcrLanguage { get; init; } = "";
 
         public static CaptureSettings Defaults { get; } = new();
 
@@ -65,6 +68,7 @@ namespace Kil0bitSystemMonitor.Services.Capture
                     "Solid" => RedactStyle.Solid,
                     _ => RedactStyle.Pixelate,
                 },
+                OcrLanguage = config.CaptureOcrLanguage?.Trim() ?? "",
             };
         }
     }

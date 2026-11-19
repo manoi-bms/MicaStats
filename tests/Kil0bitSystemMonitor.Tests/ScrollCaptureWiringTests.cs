@@ -89,7 +89,7 @@ namespace Kil0bitSystemMonitor.Tests
             var plan = CaptureHotkeys.Plan(on);
 
             Assert.Equal(
-                new[] { HotkeyTarget.CaptureRegion, HotkeyTarget.CaptureWindow, HotkeyTarget.CaptureScreen, HotkeyTarget.CaptureScrolling },
+                new[] { HotkeyTarget.CaptureRegion, HotkeyTarget.CaptureWindow, HotkeyTarget.CaptureScreen, HotkeyTarget.CaptureScrolling, HotkeyTarget.CaptureOcr },
                 plan.Select(p => p.Target));
             var entry = Assert.Single(plan, p => p.Target == HotkeyTarget.CaptureScrolling);
             Assert.Equal(on.CaptureHotkeyScrolling, entry.Spec);

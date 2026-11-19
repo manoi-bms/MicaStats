@@ -236,6 +236,7 @@ namespace Kil0bitSystemMonitor.Models
         private int _captureDelaySeconds;
         private string _captureRedactStyle = "Pixelate";
         private bool _captureHotkeysEnabled = true;
+        private string _captureOcrLanguage = "";
 
         // Updates
         private bool _autoCheckUpdates = true;
@@ -269,6 +270,7 @@ namespace Kil0bitSystemMonitor.Models
         private string _captureHotkeyWindow = "Ctrl+Shift+2";
         private string _captureHotkeyFullScreen = "Ctrl+Shift+3";
         private string _captureHotkeyScrolling = "Ctrl+Shift+4";
+        private string _captureHotkeyOcr = "Ctrl+Shift+5";
 
         // Per-section label colors (null = use global LabelColorHex)
         private string? _netLabelColorHex = null;
@@ -527,6 +529,8 @@ namespace Kil0bitSystemMonitor.Models
         public string CaptureHotkeyWindow { get => _captureHotkeyWindow; set { Set(ref _captureHotkeyWindow, value); } }
         public string CaptureHotkeyFullScreen { get => _captureHotkeyFullScreen; set { Set(ref _captureHotkeyFullScreen, value); } }
         public string CaptureHotkeyScrolling { get => _captureHotkeyScrolling; set { Set(ref _captureHotkeyScrolling, value); } }
+        public string CaptureHotkeyOcr { get => _captureHotkeyOcr; set { Set(ref _captureHotkeyOcr, value); } }
+        public string CaptureOcrLanguage { get => _captureOcrLanguage; set { Set(ref _captureOcrLanguage, value ?? string.Empty); } }
 
         // Per-section label colors (null/empty = inherit global LabelColorHex)
         public string? NetLabelColorHex { get => _netLabelColorHex; set { Set(ref _netLabelColorHex, value); } }

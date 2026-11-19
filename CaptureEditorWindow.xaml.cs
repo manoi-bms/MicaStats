@@ -1,7 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -35,19 +39,30 @@ namespace Kil0bitSystemMonitor
     public partial class CaptureEditorWindow : Window
     {
         private readonly CaptureSettings _settings;
+        private readonly bool _autoStartOcr;
         private ImgPoint _textAt;
         private string? _lastSavedPath;
+        private CancellationTokenSource? _ocrCts;
+        private bool _suppressOcrLanguageChange;
+        private ScreenOcrResult? _lastOcrResult;
 
-        public CaptureEditorWindow(BitmapSource image, CaptureSettings settings, string? sourceNote = null)
+        internal ScreenOcrResult? CurrentOcrResult => _lastOcrResult;
+
+        public CaptureEditorWindow(BitmapSource image, CaptureSettings settings, string? sourceNote = null, bool autoStartOcr = false)
         {
             InitializeComponent();
             _settings = settings ?? CaptureSettings.Defaults;
+            _autoStartOcr = autoStartOcr;
 
             Canvas.Load(image);
             Canvas.DocumentChanged += UpdateStatus;
             Canvas.SelectionChanged += UpdateStatus;
             Canvas.TextRequested += BeginTextEntry;
+            Canvas.OcrLineActivated += OnCanvasOcrLineActivated;
             Canvas.RedactStyle = _settings.RedactStyle;
+
+            PopulateOcrLanguageCombo();
+            Closed += (_, _) => { _ocrCts?.Cancel(); _ocrCts?.Dispose(); _ocrCts = null; };
 
             SourceInitialized += (s, e) =>
             {
@@ -62,17 +77,21 @@ namespace Kil0bitSystemMonitor
             };
 
             // Fit on first layout, once the viewport actually has a size.
-            ContentRendered += (s, e) =>
+            ContentRendered += async (s, e) =>
             {
                 ZoomOnOpen();
                 UpdateStatus();
+                if (_autoStartOcr)
+                {
+                    await OpenOcrDrawerAndScanAsync(autoCopyIfConfigured: _settings.CopyToClipboard);
+                }
             };
 
             DpiChanged += (s, e) => OnDpiScaleChanged(e.OldDpi.DpiScaleX, e.NewDpi.DpiScaleX);
             ShowZoom(DpiScale);
 
             PreviewKeyDown += OnWindowKey;
-        if (!string.IsNullOrEmpty(sourceNote)) Title = UiText.Format("MicaStats Capture — {0}", sourceNote);
+            if (!string.IsNullOrEmpty(sourceNote)) Title = UiText.Format("MicaStats Capture — {0}", sourceNote);
         }
 
         /// <summary>The finished image, as it would be saved.</summary>
@@ -412,12 +431,286 @@ namespace Kil0bitSystemMonitor
         private void OnZoomActual(object sender, RoutedEventArgs e) => ZoomActualSize();
         private void OnZoomFit(object sender, RoutedEventArgs e) => ZoomFit();
 
+        // ----- OCR Drawer --------------------------------------------------------------------
+
+        private void PopulateOcrLanguageCombo()
+        {
+            _suppressOcrLanguageChange = true;
+            try
+            {
+                var options = ScreenOcrService.GetLanguageOptions();
+                OcrLanguageCombo.ItemsSource = options;
+                string preferred = _settings.OcrLanguage ?? string.Empty;
+                var match = options.FirstOrDefault(o => string.Equals(o.Tag, preferred, StringComparison.OrdinalIgnoreCase))
+                    ?? options[0];
+                OcrLanguageCombo.SelectedItem = match;
+            }
+            finally
+            {
+                _suppressOcrLanguageChange = false;
+            }
+        }
+
+        private string SelectedOcrLanguageTag =>
+            (OcrLanguageCombo.SelectedItem as OcrLanguageOption)?.Tag ?? _settings.OcrLanguage ?? string.Empty;
+
+        internal void ShowOcrDrawer()
+        {
+            if (OcrDrawer.Visibility == Visibility.Visible) return;
+            OcrDrawerColumn.Width = new GridLength(340);
+            OcrDrawerColumn.MinWidth = 240;
+            OcrDrawerColumn.MaxWidth = 560;
+            OcrSplitter.Visibility = Visibility.Visible;
+            OcrDrawer.Visibility = Visibility.Visible;
+            Canvas.ShowOcrBoxes = OcrHighlightBoxesCheck.IsChecked == true;
+        }
+
+        internal void CloseOcrDrawer()
+        {
+            _ocrCts?.Cancel();
+            OcrDrawer.Visibility = Visibility.Collapsed;
+            OcrSplitter.Visibility = Visibility.Collapsed;
+            OcrDrawerColumn.MinWidth = 0;
+            OcrDrawerColumn.MaxWidth = double.PositiveInfinity;
+            OcrDrawerColumn.Width = new GridLength(0);
+            Canvas.SetOcrOverlay(null, default);
+            Canvas.Focus();
+        }
+
+        internal async Task<ScreenOcrResult?> OpenOcrDrawerAndScanAsync(bool autoCopyIfConfigured = false)
+        {
+            ShowOcrDrawer();
+            ToolSelect.IsChecked = true;
+            return await RunOcrAsync(autoCopyIfConfigured);
+        }
+
+        internal async Task<ScreenOcrResult?> RunOcrAsync(bool autoCopyToClipboard = false)
+        {
+            var exported = Canvas.Export();
+            var cropOrigin = Canvas.Document?.Crop ?? default;
+            if (exported == null) return null;
+
+            _ocrCts?.Cancel();
+            _ocrCts?.Dispose();
+            var cts = new CancellationTokenSource();
+            _ocrCts = cts;
+
+            OcrBusyBar.Visibility = Visibility.Visible;
+            OcrRescanButton.IsEnabled = false;
+            OcrStatsBadge.Text = UiText.Tr("Scanning…");
+
+            try
+            {
+                string tag = SelectedOcrLanguageTag;
+                var result = await ScreenOcrService.RecognizeAsync(
+                    exported,
+                    tag,
+                    App.ConfigService?.Config,
+                    cancellationToken: cts.Token);
+
+                if (cts.IsCancellationRequested) return null;
+
+                _lastOcrResult = result;
+                OcrResultTextBox.Text = result.Text;
+                Canvas.SetOcrOverlay(result.Lines, cropOrigin);
+                Canvas.ShowOcrBoxes = OcrHighlightBoxesCheck.IsChecked == true;
+                UpdateOcrStatsAndNotices(result);
+
+                if (autoCopyToClipboard && !string.IsNullOrWhiteSpace(result.Text))
+                {
+                    bool copied = ScreenCaptureEngine.CopyTextToClipboard(result.Text);
+                    StatusText.Text = copied
+                        ? UiText.Format("Extracted {0} lines ({1} chars) — copied to clipboard", result.LineCount, result.CharacterCount)
+                        : UiText.Format("Extracted {0} lines ({1} chars)", result.LineCount, result.CharacterCount);
+                }
+                else if (!string.IsNullOrWhiteSpace(result.Text))
+                {
+                    StatusText.Text = UiText.Format("Extracted {0} lines ({1} chars) · {2}", result.LineCount, result.CharacterCount, result.EngineLabel);
+                }
+                else
+                {
+                    StatusText.Text = UiText.Tr("No visible text detected in capture");
+                }
+
+                return result;
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
+            catch (Exception ex)
+            {
+                DiagnosticsLog.Error("capture", "OCR extraction failed", ex);
+                OcrStatsBadge.Text = UiText.Tr("Failed");
+                OcrNoticeText.Text = ex.Message;
+                OcrNoticeBanner.Visibility = Visibility.Visible;
+                return null;
+            }
+            finally
+            {
+                if (ReferenceEquals(_ocrCts, cts))
+                {
+                    OcrBusyBar.Visibility = Visibility.Collapsed;
+                    OcrRescanButton.IsEnabled = true;
+                }
+            }
+        }
+
+        private void UpdateOcrStatsAndNotices(ScreenOcrResult result)
+        {
+            UpdateOcrTextBadge();
+
+            OcrLanguageSettingsButton.Visibility = Visibility.Collapsed;
+            OcrOpenAiSettingsButton.Visibility = Visibility.Collapsed;
+
+            if (!string.IsNullOrWhiteSpace(result.Warning))
+            {
+                OcrNoticeText.Text = result.Warning;
+                OcrOpenAiSettingsButton.Visibility = result.UsedAiVision ? Visibility.Visible : Visibility.Collapsed;
+                OcrLanguageSettingsButton.Visibility = !result.UsedAiVision ? Visibility.Visible : Visibility.Collapsed;
+                OcrNoticeBanner.Visibility = Visibility.Visible;
+                return;
+            }
+
+            // Helpful proactive tip when using Windows OCR on a machine without the Thai Windows OCR pack installed while UI language is Thai.
+            if (!result.UsedAiVision &&
+                string.Equals(UiText.Language, "th", StringComparison.OrdinalIgnoreCase) &&
+                !ScreenOcrService.GetInstalledWindowsLanguageTags().Any(t => t.StartsWith("th", StringComparison.OrdinalIgnoreCase)))
+            {
+                OcrNoticeText.Text = UiText.Tr("Windows Thai OCR pack is not installed. Add Thai in Windows Language Settings, or choose AI Vision above for Thai text.");
+                OcrLanguageSettingsButton.Visibility = Visibility.Visible;
+                OcrNoticeBanner.Visibility = Visibility.Visible;
+                return;
+            }
+
+            OcrNoticeBanner.Visibility = Visibility.Collapsed;
+        }
+
+        private void UpdateOcrTextBadge()
+        {
+            string current = OcrResultTextBox.Text ?? string.Empty;
+            OcrEmptyText.Visibility = string.IsNullOrWhiteSpace(current) && OcrBusyBar.Visibility != Visibility.Visible
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            OcrCopyTextButton.IsEnabled = current.Length > 0;
+            OcrOpenInPadButton.IsEnabled = current.Length > 0;
+
+            if (current.Length == 0)
+            {
+                OcrStatsBadge.Text = UiText.Tr("0 chars");
+                return;
+            }
+
+            int lines = 1;
+            for (int i = 0; i < current.Length; i++)
+            {
+                if (current[i] == '\n') lines++;
+            }
+            OcrStatsBadge.Text = UiText.Format("{0} lines · {1} chars", lines, current.Length);
+        }
+
+        private void OnCanvasOcrLineActivated(int lineIndex)
+        {
+            if (_lastOcrResult == null || lineIndex < 0 || lineIndex >= _lastOcrResult.Lines.Count)
+                return;
+
+            var line = _lastOcrResult.Lines[lineIndex];
+            string boxText = OcrResultTextBox.Text ?? string.Empty;
+
+            if (line.CharOffset >= 0 && line.CharOffset + line.CharLength <= boxText.Length &&
+                string.Equals(boxText.Substring(line.CharOffset, line.CharLength), line.Text, StringComparison.Ordinal))
+            {
+                OcrResultTextBox.Focus();
+                OcrResultTextBox.Select(line.CharOffset, line.CharLength);
+                int lineNumber = OcrResultTextBox.GetLineIndexFromCharacterIndex(line.CharOffset);
+                if (lineNumber >= 0) OcrResultTextBox.ScrollToLine(lineNumber);
+            }
+            else
+            {
+                int found = boxText.IndexOf(line.Text, StringComparison.Ordinal);
+                if (found >= 0)
+                {
+                    OcrResultTextBox.Focus();
+                    OcrResultTextBox.Select(found, line.Text.Length);
+                }
+            }
+        }
+
+        private async void OnToggleOcr(object sender, RoutedEventArgs e)
+        {
+            if (OcrDrawer.Visibility == Visibility.Visible)
+            {
+                CloseOcrDrawer();
+                return;
+            }
+
+            await OpenOcrDrawerAndScanAsync(autoCopyIfConfigured: false);
+        }
+
+        private void OnCloseOcrDrawer(object sender, RoutedEventArgs e) => CloseOcrDrawer();
+
+        private async void OnRescanOcr(object sender, RoutedEventArgs e) => await RunOcrAsync(autoCopyToClipboard: false);
+
+        private async void OnOcrLanguageChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_suppressOcrLanguageChange || OcrDrawer.Visibility != Visibility.Visible) return;
+            await RunOcrAsync(autoCopyToClipboard: false);
+        }
+
+        private void OnOcrHighlightToggled(object sender, RoutedEventArgs e)
+        {
+            if (Canvas != null)
+                Canvas.ShowOcrBoxes = OcrHighlightBoxesCheck.IsChecked == true;
+        }
+
+        private void OnOcrResultTextChanged(object sender, TextChangedEventArgs e) => UpdateOcrTextBadge();
+
+        private void OnCopyOcrText(object sender, RoutedEventArgs e)
+        {
+            string selected = OcrResultTextBox.SelectedText;
+            string toCopy = !string.IsNullOrEmpty(selected) ? selected : OcrResultTextBox.Text;
+            if (string.IsNullOrEmpty(toCopy)) return;
+
+            StatusText.Text = ScreenCaptureEngine.CopyTextToClipboard(toCopy)
+                ? UiText.Tr("Copied extracted text to clipboard")
+                : UiText.Tr("Clipboard is busy — try again");
+        }
+
+        private void OnOpenOcrInPad(object sender, RoutedEventArgs e)
+        {
+            string text = OcrResultTextBox.Text;
+            if (string.IsNullOrWhiteSpace(text)) return;
+            App.OpenPadWithText(text);
+            StatusText.Text = UiText.Tr("Opened extracted text in MicaPad");
+        }
+
+        private void OnOpenWindowsLanguageSettings(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("ms-settings:regionlanguage") { UseShellExecute = true });
+            }
+            catch { }
+        }
+
+        private void OnOpenAiSettings(object sender, RoutedEventArgs e) => App.ShowSettingsSection("AI");
+
         // ----- Keyboard ----------------------------------------------------------------------
 
         private void OnWindowKey(object sender, KeyEventArgs e)
         {
-            // Never steal keys while the user is typing a text annotation.
+            // Never steal keys while the user is typing a text annotation or editing inside the OCR drawer.
             if (TextEntry.Visibility == Visibility.Visible) return;
+            if (OcrResultTextBox.IsKeyboardFocusWithin || OcrLanguageCombo.IsKeyboardFocusWithin)
+            {
+                if (e.Key == Key.Escape)
+                {
+                    Canvas.Focus();
+                    e.Handled = true;
+                }
+                return;
+            }
 
             bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
             if (ctrl)
@@ -463,12 +756,13 @@ namespace Kil0bitSystemMonitor
                 case Key.N: ToolStep.IsChecked = true; break;
                 case Key.B: ToolRedact.IsChecked = true; break;
                 case Key.C: ToolCrop.IsChecked = true; break;
+                case Key.O: OnToggleOcr(sender, e); break;
                 case Key.Enter: Canvas.ApplyPendingCrop(); break;
 
-                // Escape steps back one level: drop the selection first, close only when
-                // nothing is selected. Closing out from under a selection loses the capture.
+                // Escape steps back one level: drop the selection first, close the OCR drawer if opened manually, or close the window.
                 case Key.Escape:
                     if (Canvas.Selected != null) Canvas.ClearSelection();
+                    else if (OcrDrawer.Visibility == Visibility.Visible && !_autoStartOcr) CloseOcrDrawer();
                     else Close();
                     break;
                 default: return;

@@ -66,6 +66,21 @@ namespace Kil0bitSystemMonitor.Services.Capture
 
                 DiagnosticsLog.Log("capture", $"{mode} capture {image.PixelWidth}x{image.PixelHeight}");
 
+                if (mode == CaptureMode.Ocr)
+                {
+                    if (settings.OpenEditor)
+                    {
+                        var editor = new CaptureEditorWindow(image, settings, note, autoStartOcr: true);
+                        editor.Show();
+                        editor.Activate();
+                    }
+                    else
+                    {
+                        _ = FinishOcrHeadlessAsync(image, settings, config, Dispatcher.CurrentDispatcher);
+                    }
+                    return;
+                }
+
                 if (settings.OpenEditor)
                 {
                     var editor = new CaptureEditorWindow(image, settings, note);
@@ -145,6 +160,19 @@ namespace Kil0bitSystemMonitor.Services.Capture
                 case CaptureMode.Scrolling:
                     return GrabScrolling();
 
+                case CaptureMode.Ocr:
+                {
+                    var picked = RegionSelectorWindow.Pick(includeCursor: false, hint: OcrHint);
+                    if (picked == null) return (null, null);
+
+                    var r = picked.Region;
+                    var b = picked.DesktopBounds;
+                    var crop = new System.Windows.Int32Rect(r.X - b.X, r.Y - b.Y, r.Width, r.Height);
+                    var cropped = new CroppedBitmap(picked.FrozenDesktop, crop);
+                    cropped.Freeze();
+                    return (cropped, $"OCR {r.Width}x{r.Height}");
+                }
+
                 default:
                     return (ScreenCaptureEngine.CaptureRectSource(
                         ScreenCaptureEngine.VirtualBounds(), settings.IncludeCursor), "all screens");
@@ -156,6 +184,9 @@ namespace Kil0bitSystemMonitor.Services.Capture
         /// and panels included, and only side panels that stay put are left out of the join.
         /// </summary>
         internal const string ScrollingHint = "Drag around the part that scrolls (a click takes the whole window)   ·   Esc cancel";
+
+        /// <summary>The picker's hint when extracting text with OCR.</summary>
+        internal const string OcrHint = "Drag around text to extract   ·   Click a window or screen   ·   Enter accept   ·   Esc cancel";
 
         /// <summary>Areas narrower or shorter than this cannot be joined reliably (scrolling capture spec 2).</summary>
         private const int MinScrollingSide = 50;
@@ -278,6 +309,32 @@ namespace Kil0bitSystemMonitor.Services.Capture
             }
 
             Completed?.Invoke(saved);
+        }
+
+        private static async System.Threading.Tasks.Task FinishOcrHeadlessAsync(
+            BitmapSource image, CaptureSettings settings, AppConfig? config, Dispatcher dispatcher)
+        {
+            try
+            {
+                var ocr = await ScreenOcrService.RecognizeAsync(image, settings.OcrLanguage, config).ConfigureAwait(false);
+                if (!string.IsNullOrWhiteSpace(ocr.Text))
+                {
+                    await dispatcher.InvokeAsync(() =>
+                    {
+                        ScreenCaptureEngine.CopyTextToClipboard(ocr.Text);
+                    });
+                    DiagnosticsLog.Log("capture", $"Headless OCR copied {ocr.CharacterCount} chars ({ocr.LineCount} lines)");
+                }
+                else
+                {
+                    DiagnosticsLog.Log("capture", "Headless OCR found no visible text");
+                }
+                Completed?.Invoke(null);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticsLog.Error("capture", "Headless OCR failed", ex);
+            }
         }
 
         private static (int X, int Y) GetCursorScreenPos()

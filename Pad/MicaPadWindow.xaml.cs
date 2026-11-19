@@ -467,6 +467,17 @@ namespace Kil0bitSystemMonitor.Pad
         /// <summary>A new scratch note in a new tab.</summary>
         internal void NewTab() => ShowNote(_workspace.NewNote(_windowId));
 
+        /// <summary>Creates a new scratch note tab pre-populated with <paramref name="text"/>.</summary>
+        internal void NewTabWithText(string text)
+        {
+            NewTab();
+            if (!string.IsNullOrEmpty(text))
+            {
+                Editor.Text = text;
+                Editor.CaretOffset = text.Length;
+            }
+        }
+
         /// <summary>Closes a tab without asking. Closing this window's last one leaves a fresh empty note here.</summary>
         internal void CloseTab(OpenNote note)
         {

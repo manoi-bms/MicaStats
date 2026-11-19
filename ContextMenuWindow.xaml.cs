@@ -115,6 +115,12 @@ namespace Kil0bitSystemMonitor
                 Services.Capture.CaptureService.Start(Services.Capture.CaptureMode.Region, _config.Config, Dispatcher, fromMenu: true);
             }, "Ctrl+Shift+1");
 
+            var extractOcrItem = CreateItem(UiText.Tr("Extract Text (OCR)"), "\uE8D2", () =>
+            {
+                this.Close();
+                Services.Capture.CaptureService.Start(Services.Capture.CaptureMode.Ocr, _config.Config, Dispatcher, fromMenu: true);
+            }, "Ctrl+Shift+5");
+
             var taskMgrItem = CreateItem(UiText.Tr("Task Manager"), UiGlyphs.Machine, () =>
             {
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("taskmgr") { UseShellExecute = true });
@@ -150,6 +156,7 @@ namespace Kil0bitSystemMonitor
             }
             menu.Items.Add(meetingItem);
             menu.Items.Add(captureRegionItem);
+            menu.Items.Add(extractOcrItem);
             menu.Items.Add(taskMgrItem);
             menu.Items.Add(new Separator());
             menu.Items.Add(aboutItem);

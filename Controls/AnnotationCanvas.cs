@@ -48,6 +48,13 @@ namespace Kil0bitSystemMonitor.Controls
         private ResizeHandle _activeHandle = ResizeHandle.None;
         private ImgPoint _lastPoint;
 
+        // Interactive OCR line-box overlay (screen chrome only; never rendered into Export()).
+        private IReadOnlyList<OcrDetectedLine>? _ocrLines;
+        private PixelRect _ocrCropOrigin;
+        private bool _showOcrBoxes = true;
+        private int _activeOcrLineIndex = -1;
+        private int _hoverOcrLineIndex = -1;
+
         public AnnotationCanvas()
         {
             Focusable = true;
@@ -99,6 +106,42 @@ namespace Kil0bitSystemMonitor.Controls
         /// <summary>Raised when the text tool is clicked, so the host can show an input box.</summary>
         public event Action<ImgPoint, Point>? TextRequested;
 
+        /// <summary>Raised when the user clicks a highlighted OCR text line on the canvas while using Select.</summary>
+        public event Action<int>? OcrLineActivated;
+
+        public IReadOnlyList<OcrDetectedLine>? OcrLines => _ocrLines;
+
+        public int ActiveOcrLineIndex => _activeOcrLineIndex;
+
+        public bool ShowOcrBoxes
+        {
+            get => _showOcrBoxes;
+            set
+            {
+                if (_showOcrBoxes == value) return;
+                _showOcrBoxes = value;
+                if (!_showOcrBoxes) _hoverOcrLineIndex = -1;
+                InvalidateVisual();
+            }
+        }
+
+        public void SetOcrOverlay(IReadOnlyList<OcrDetectedLine>? lines, PixelRect cropOrigin)
+        {
+            _ocrLines = lines;
+            _ocrCropOrigin = cropOrigin;
+            _activeOcrLineIndex = -1;
+            _hoverOcrLineIndex = -1;
+            InvalidateVisual();
+        }
+
+        public void SetActiveOcrLine(int index)
+        {
+            int next = _ocrLines != null && index >= 0 && index < _ocrLines.Count ? index : -1;
+            if (_activeOcrLineIndex == next) return;
+            _activeOcrLineIndex = next;
+            InvalidateVisual();
+        }
+
         public void Load(BitmapSource image)
         {
             Image = image;
@@ -110,6 +153,9 @@ namespace Kil0bitSystemMonitor.Controls
             _editOriginal = null;
             _editPreview = null;
             _activeHandle = ResizeHandle.None;
+            _ocrLines = null;
+            _activeOcrLineIndex = -1;
+            _hoverOcrLineIndex = -1;
             InvalidateMeasure();
             InvalidateVisual();
             DocumentChanged?.Invoke();
@@ -143,6 +189,9 @@ namespace Kil0bitSystemMonitor.Controls
             if (Document == null || _cropPreview.IsEmpty) return;
             Document.ApplyCrop(_cropPreview);
             _cropPreview = default;
+            _ocrLines = null;
+            _activeOcrLineIndex = -1;
+            _hoverOcrLineIndex = -1;
             Changed();
             InvalidateMeasure();
         }
@@ -157,6 +206,9 @@ namespace Kil0bitSystemMonitor.Controls
         {
             Document?.ResetCrop();
             _cropPreview = default;
+            _ocrLines = null;
+            _activeOcrLineIndex = -1;
+            _hoverOcrLineIndex = -1;
             Changed();
             InvalidateMeasure();
         }
@@ -266,7 +318,33 @@ namespace Kil0bitSystemMonitor.Controls
                 _editPreview = hit;
                 _dragging = true;
             }
+            else if (_showOcrBoxes)
+            {
+                int ocrIdx = HitTestOcrLine(at);
+                if (ocrIdx >= 0)
+                {
+                    _activeOcrLineIndex = ocrIdx;
+                    OcrLineActivated?.Invoke(ocrIdx);
+                }
+            }
             InvalidateVisual();
+        }
+
+        private int HitTestOcrLine(ImgPoint at)
+        {
+            if (_ocrLines == null || _ocrLines.Count == 0) return -1;
+            for (int i = 0; i < _ocrLines.Count; i++)
+            {
+                var b = _ocrLines[i].Bounds;
+                double left = _ocrCropOrigin.X + b.X - 2;
+                double top = _ocrCropOrigin.Y + b.Y - 2;
+                if (at.X >= left && at.X <= left + b.Width + 4 &&
+                    at.Y >= top && at.Y <= top + b.Height + 4)
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         /// <summary>Hit slack in image pixels, so the grab area stays constant on screen at any zoom.</summary>
@@ -420,9 +498,20 @@ namespace Kil0bitSystemMonitor.Controls
                 }
             }
 
-            Cursor = AnnotationGeometry.TopMost(Document.Items, at.X, at.Y, ToleranceInImagePixels) != null
-                ? Cursors.SizeAll
-                : Cursors.Arrow;
+            if (AnnotationGeometry.TopMost(Document.Items, at.X, at.Y, ToleranceInImagePixels) != null)
+            {
+                if (_hoverOcrLineIndex != -1) { _hoverOcrLineIndex = -1; InvalidateVisual(); }
+                Cursor = Cursors.SizeAll;
+                return;
+            }
+
+            int hoverOcr = _showOcrBoxes ? HitTestOcrLine(at) : -1;
+            if (hoverOcr != _hoverOcrLineIndex)
+            {
+                _hoverOcrLineIndex = hoverOcr;
+                InvalidateVisual();
+            }
+            Cursor = hoverOcr >= 0 ? Cursors.Hand : Cursors.Arrow;
         }
 
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
@@ -529,6 +618,8 @@ namespace Kil0bitSystemMonitor.Controls
 
             AnnotationRenderer.Render(dc, Image, items, _preview, _redactions);
 
+            if (_showOcrBoxes && _ocrLines is { Count: > 0 }) DrawOcrBoxes(dc);
+
             var chrome = _editPreview ?? _selected;
             if (chrome != null && Tool == CaptureTool.Select) DrawSelectionChrome(dc, chrome);
 
@@ -537,6 +628,36 @@ namespace Kil0bitSystemMonitor.Controls
             dc.Pop();
             dc.Pop();
             dc.Pop();
+        }
+
+        private void DrawOcrBoxes(DrawingContext dc)
+        {
+            if (_ocrLines == null) return;
+            double z = Math.Max(MinZoom, Zoom);
+
+            var normalFill = new SolidColorBrush(Color.FromArgb(0x20, 0x3F, 0xD2, 0xE4));
+            normalFill.Freeze();
+            var normalPen = new Pen(new SolidColorBrush(Color.FromArgb(0x78, 0x3F, 0xD2, 0xE4)), 1.0 / z);
+            normalPen.Freeze();
+
+            var activeFill = new SolidColorBrush(Color.FromArgb(0x40, 0x3F, 0xD2, 0xE4));
+            activeFill.Freeze();
+            var activePen = new Pen(new SolidColorBrush(Color.FromRgb(0x3F, 0xD2, 0xE4)), 1.6 / z);
+            activePen.Freeze();
+
+            double pad = 2.0 / z;
+            double radius = 3.0 / z;
+            for (int i = 0; i < _ocrLines.Count; i++)
+            {
+                var b = _ocrLines[i].Bounds;
+                bool highlighted = i == _activeOcrLineIndex || i == _hoverOcrLineIndex;
+                var rect = new Rect(
+                    _ocrCropOrigin.X + b.X - pad,
+                    _ocrCropOrigin.Y + b.Y - pad,
+                    b.Width + pad * 2,
+                    b.Height + pad * 2);
+                dc.DrawRoundedRectangle(highlighted ? activeFill : normalFill, highlighted ? activePen : normalPen, rect, radius, radius);
+            }
         }
 
         /// <summary>

@@ -79,6 +79,7 @@ public sealed class SettingsIconGuidelineTests
             ["Capture region now"] = "\uE722",
             ["Capture window"] = "\uE7C4",
             ["Capture scrolling"] = "\uECE7",
+            ["Extract text (OCR)"] = "\uE8D2",
             ["Open folder"] = "\uE838",
             ["Open MicaPad"] = "\uE8A7",
             ["Open notes folder"] = "\uE838",
@@ -105,7 +106,7 @@ public sealed class SettingsIconGuidelineTests
 
         foreach (string[] labels in new[]
         {
-            new[] { "Capture region now", "Capture window", "Capture scrolling", "Open folder" },
+            new[] { "Capture region now", "Capture window", "Capture scrolling", "Extract text (OCR)", "Open folder" },
             new[] { "Open MicaPad", "Open notes folder" },
             new[] { "Change PIN…", "Lock now", "Reset vault…" },
             new[] { "Download and install", "Release notes", "Skip this version" },

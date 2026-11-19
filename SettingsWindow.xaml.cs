@@ -567,6 +567,12 @@ namespace Kil0bitSystemMonitor
                 CaptureFolderBox.Text = string.IsNullOrWhiteSpace(cfg.CaptureFolder)
                     ? Kil0bitSystemMonitor.Services.Capture.CaptureFileNamer.DefaultFolder
                     : cfg.CaptureFolder;
+
+                var ocrOptions = Kil0bitSystemMonitor.Services.Capture.ScreenOcrService.GetLanguageOptions();
+                CaptureOcrLanguageBox.ItemsSource = ocrOptions;
+                string preferredOcr = cfg.CaptureOcrLanguage ?? string.Empty;
+                CaptureOcrLanguageBox.SelectedItem = ocrOptions.FirstOrDefault(o =>
+                    string.Equals(o.Tag, preferredOcr, StringComparison.OrdinalIgnoreCase)) ?? ocrOptions[0];
             }
             catch (Exception ex)
             {
@@ -919,6 +925,16 @@ namespace Kil0bitSystemMonitor
             _config.SaveConfig();
         }
 
+        private void OnCaptureOcrLanguageChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loadingCapture) return;
+            if (CaptureOcrLanguageBox.SelectedItem is Kil0bitSystemMonitor.Services.Capture.OcrLanguageOption opt)
+            {
+                _config.Config.CaptureOcrLanguage = opt.Tag;
+                _config.SaveConfig();
+            }
+        }
+
         private void OnBrowseCaptureFolder(object sender, RoutedEventArgs e)
         {
             try
@@ -969,6 +985,9 @@ namespace Kil0bitSystemMonitor
 
         private void OnCaptureScrolling(object sender, RoutedEventArgs e) =>
             StartCapture(Kil0bitSystemMonitor.Services.Capture.CaptureMode.Scrolling);
+
+        private void OnCaptureOcr(object sender, RoutedEventArgs e) =>
+            StartCapture(Kil0bitSystemMonitor.Services.Capture.CaptureMode.Ocr);
 
         private void OnOpenCaptureFolder(object sender, RoutedEventArgs e)
         {
@@ -1283,6 +1302,7 @@ namespace Kil0bitSystemMonitor
             RefreshPadVault();
             RemoteDisplayPanel.Refresh();
             BackupSettingsPanel.Refresh();
+            LoadCaptureSettings();
             if (_config?.Config is not { } config) return;
 
             UpdateSlowdownWindowText(config.SlowdownWindowSeconds);

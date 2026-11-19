@@ -764,6 +764,17 @@ namespace Kil0bitSystemMonitor
             }
         }
 
+        /// <summary>Opens MicaPad and populates a new scratch note tab with <paramref name="text"/>.</summary>
+        public static void OpenPadWithText(string text)
+        {
+            OpenPad(null);
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                try { Kil0bitSystemMonitor.Pad.MicaPadWindow.Current?.NewTabWithText(text); }
+                catch (Exception ex) { Kil0bitSystemMonitor.Services.DiagnosticsLog.Error("pad", "Populating new MicaPad tab failed", ex); }
+            }
+        }
+
         /// <summary>
         /// MicaPad's search (search spec 3.5) has started with the workspace
         /// (<see cref="Kil0bitSystemMonitor.Pad.PadRuntime"/> builds the service and its feeder, and

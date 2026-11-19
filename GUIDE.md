@@ -190,8 +190,8 @@ the panel stays available from the right-click menu as **Show Stats Panel**.
 ## 📸 Screen Capture
 
 Right-click the overlay (or open **Settings → Capture**) for **Capture Region**, **Capture
-Window**, **Capture Screen**, **Capture All Screens** and **Capture Scrolling…**. The
-shortcuts work anywhere in Windows:
+Window**, **Capture Screen**, **Capture All Screens**, **Capture Scrolling…** and **Extract Text
+(OCR)**. The shortcuts work anywhere in Windows:
 
 | Shortcut | Captures |
 | --- | --- |
@@ -199,6 +199,7 @@ shortcuts work anywhere in Windows:
 | **Ctrl+Shift+2** | The window currently in front |
 | **Ctrl+Shift+3** | The screen the pointer is on |
 | **Ctrl+Shift+4** | Scrolling — a long page, chat or document as one tall image |
+| **Ctrl+Shift+5** | Extract Text (OCR) — pick any area or window and copy its visible text |
 
 ### The region picker
 
@@ -262,6 +263,11 @@ Unless you turn it off, each capture opens in an annotation editor:
   whatever the display scaling — and **Fit** fits it to the window. From 200% the pixels are
   shown crisp, not smoothed. A capture opens fitted to the window, except a very tall one such
   as a scrolling capture, which opens fitted to its width, at the top
+- **Extract Text (O)** — opens the **EXTRACTED TEXT** side drawer on any capture (including
+  tall scrolling captures and cropped/redacted views), highlights detected text lines on the
+  screenshot so you can click a line to jump straight to it, lets you switch between fast offline
+  **Windows OCR** and **AI Vision (Multi-language / Thai)**, and offers one-click **Copy Text**
+  or **Open in MicaPad**
 - **Copy** (Ctrl+C), **Save** (Ctrl+S), **Save as…**, or **Pin** the capture on top of every
   window — drag it, scale it with the wheel, Esc to dismiss
 

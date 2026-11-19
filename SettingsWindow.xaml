@@ -9,6 +9,7 @@
     xmlns:local="clr-namespace:Kil0bitSystemMonitor"
     xmlns:ai="clr-namespace:Kil0bitSystemMonitor.Ai"
     xmlns:pad="clr-namespace:Kil0bitSystemMonitor.Pad"
+    xmlns:backup="clr-namespace:Kil0bitSystemMonitor.Backup"
     xmlns:companion="clr-namespace:Kil0bitSystemMonitor.Companion"
     xmlns:helpers="clr-namespace:Kil0bitSystemMonitor.Helpers"
     mc:Ignorable="d"
@@ -87,6 +88,11 @@
                 <ui:NavigationViewItem Content="{loc:Text 'Turzx Display'}" Tag="Turzx">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon Glyph="&#xE7F4;" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="{loc:Text 'Time Machine'}" Tag="Backup">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon Glyph="&#xE81C;" />
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="{loc:Text 'AI'}" Tag="AI">
@@ -243,7 +249,7 @@
                             </Button>
 
                             <!-- AI Card -->
-                            <Button x:Name="HomeAiBtn" Click="HomeCard_Click" Tag="AI" MinHeight="104" Margin="0,0,8,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
+                            <Button x:Name="HomeAiBtn" Click="HomeCard_Click" Tag="AI" MinHeight="104" Margin="0,0,8,14" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
                                 <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
                                         BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
                                         BorderThickness="1"
@@ -262,11 +268,31 @@
                                 </Border>
                             </Button>
 
+                            <!-- Time Machine Card -->
+                            <Button x:Name="HomeBackupBtn" Click="HomeCard_Click" Tag="Backup" MinHeight="104" Margin="8,0,0,14" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
+                                <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                                        BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
+                                        BorderThickness="1"
+                                        Padding="16" CornerRadius="12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ui:FontIcon Glyph="&#xE81C;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,16,0" VerticalAlignment="Top"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{loc:Text 'Time Machine'}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,4" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{loc:Text 'Encrypted incremental backups, live progress, and point-in-time file recovery.'}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </Button>
+
                             <!-- About Card -->
-                            <Button x:Name="HomeAboutBtn" Click="HomeCard_Click" Tag="About" MinHeight="104" Margin="8,0,0,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
-                                <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" 
-                                        BorderBrush="{DynamicResource SystemControlElevationBorderBrush}" 
-                                        BorderThickness="1" 
+                            <Button x:Name="HomeAboutBtn" Click="HomeCard_Click" Tag="About" MinHeight="104" Margin="0,0,8,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Padding="0">
+                                <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                                        BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
+                                        BorderThickness="1"
                                         Padding="16" CornerRadius="12">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -1600,6 +1626,11 @@
                     <!-- Turzx USB Display -->
                     <StackPanel x:Name="TurzxSection" Visibility="Collapsed">
                         <companion:TurzxPanel x:Name="TurzxPanel"/>
+                    </StackPanel>
+
+                    <!-- Time Machine Backup -->
+                    <StackPanel x:Name="BackupSection" Visibility="Collapsed">
+                        <backup:BackupSettingsPanel x:Name="BackupSettingsPanel"/>
                     </StackPanel>
 
                     <!-- AI -->

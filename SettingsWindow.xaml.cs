@@ -55,11 +55,13 @@ namespace Kil0bitSystemMonitor
                 StackChanPanel.Load(App.StackChan, _config.Config, App.StackChanPresence);
                 RemoteDisplayPanel.Load(App.RemoteDisplay, _config.Config);
                 TurzxPanel.Load(App.Turzx, _config.Config);
+                BackupSettingsPanel.Load(App.Backup, _config.Config);
                 Closed += (_, _) =>
                 {
                     try { StackChanPanel.Detach(); } catch { }
                     try { RemoteDisplayPanel.Detach(); } catch { }
                     try { TurzxPanel.Detach(); } catch { }
+                    try { BackupSettingsPanel.Detach(); } catch { }
                     try { StartupService.SetStartup(_config.Config.LaunchOnStartup); } catch { }
                 };
                 
@@ -482,6 +484,7 @@ namespace Kil0bitSystemMonitor
                 StackChanSection.Visibility = Visibility.Collapsed;
                 RemoteDisplaySection.Visibility = Visibility.Collapsed;
                 TurzxSection.Visibility = Visibility.Collapsed;
+                BackupSection.Visibility = Visibility.Collapsed;
                 AiSection.Visibility = Visibility.Collapsed;
 
                 switch (sectionName)
@@ -496,6 +499,7 @@ namespace Kil0bitSystemMonitor
                     case "StackChan": StackChanSection.Visibility = Visibility.Visible; break;
                     case "RemoteDisplay": RemoteDisplaySection.Visibility = Visibility.Visible; RemoteDisplayPanel.Refresh(); break;
                     case "Turzx": TurzxSection.Visibility = Visibility.Visible; break;
+                    case "Backup": BackupSection.Visibility = Visibility.Visible; BackupSettingsPanel.Refresh(); break;
                     case "AI": AiSection.Visibility = Visibility.Visible; LoadAiSettings(); break;
                     case "Diagnostics": DiagnosticsSection.Visibility = Visibility.Visible; LoadDiagnosticsSettings(); break;
                     case "Updates": UpdatesSection.Visibility = Visibility.Visible; break;
@@ -653,6 +657,7 @@ namespace Kil0bitSystemMonitor
             StackChanPanel.Detach();
             RemoteDisplayPanel.Detach();
             TurzxPanel.Detach();
+            BackupSettingsPanel.Detach();
             foreach (var test in _meetingServiceTests) test.Dispose();
             if (_padVaultSubscribed)
             {
@@ -1277,6 +1282,7 @@ namespace Kil0bitSystemMonitor
         {
             RefreshPadVault();
             RemoteDisplayPanel.Refresh();
+            BackupSettingsPanel.Refresh();
             if (_config?.Config is not { } config) return;
 
             UpdateSlowdownWindowText(config.SlowdownWindowSeconds);

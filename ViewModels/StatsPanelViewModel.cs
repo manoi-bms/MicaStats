@@ -206,6 +206,78 @@ namespace Kil0bitSystemMonitor.ViewModels
         public bool ShowBatteryCard =>
             (_filter is PanelSection.All or PanelSection.Battery) && HasBattery;
 
+        // ---- Time Machine Backup card (shown when a backup is running or configured) ----
+
+        private bool _hasBackupCard;
+        public bool ShowBackupCard => (_filter is PanelSection.All) && _hasBackupCard;
+
+        private string _backupHeaderText = "—";
+        public string BackupHeaderText { get => _backupHeaderText; private set => Set(ref _backupHeaderText, value); }
+
+        private double _backupPercent;
+        public double BackupPercent { get => _backupPercent; private set => Set(ref _backupPercent, value); }
+
+        private string _backupDetailText = "";
+        public string BackupDetailText { get => _backupDetailText; private set => Set(ref _backupDetailText, value); }
+
+        private bool _isBackupActive;
+        public bool IsBackupActive { get => _isBackupActive; private set => Set(ref _isBackupActive, value); }
+
+        private string _backupPauseText = "";
+        public string BackupPauseText { get => _backupPauseText; private set => Set(ref _backupPauseText, value); }
+
+        private void UpdateBackup()
+        {
+            var svc = App.Backup;
+            var prog = svc?.CurrentProgress;
+            bool show = prog?.IsActive == true || (_config.BackupEnabled && !string.IsNullOrWhiteSpace(_config.BackupVaultPath));
+            if (_hasBackupCard != show)
+            {
+                _hasBackupCard = show;
+                OnPropertyChanged(nameof(ShowBackupCard));
+            }
+            if (!show || svc == null || prog == null) return;
+
+            IsBackupActive = prog.IsActive;
+            BackupPauseText = svc.IsManualPaused
+                ? Services.Localization.UiText.Tr("Resume")
+                : Services.Localization.UiText.Tr("Pause");
+
+            if (prog.IsActive)
+            {
+                BackupPercent = prog.Percent;
+                BackupHeaderText = prog.EtaSeconds is { } sec
+                    ? $"{prog.Percent:0}% · ~{Backup.BackupSettingsPanel.FormatDuration(sec)}"
+                    : $"{prog.Percent:0}%";
+                BackupDetailText = prog.Stage == Services.Backup.BackupStage.Paused
+                    ? Backup.BackupSettingsPanel.DescribePauseReason(prog.PauseReason)
+                    : Services.Localization.UiText.Format(
+                        "{0} / {1} · Saved {2:0}% · {3}",
+                        Backup.BackupSettingsPanel.FormatBytes(prog.BytesProcessed),
+                        Backup.BackupSettingsPanel.FormatBytes(prog.BytesChanged),
+                        prog.DedupSavingsPercent,
+                        Backup.BackupSettingsPanel.FormatRate(prog.VaultBytesWritten > 0 ? prog.VaultWriteBps : prog.SourceReadBps));
+            }
+            else
+            {
+                BackupPercent = 100.0;
+                var latest = svc.RecentRuns.FirstOrDefault(r => r.SnapshotId != null);
+                if (latest != null)
+                {
+                    BackupHeaderText = latest.FinishedUtc.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+                    BackupDetailText = Services.Localization.UiText.Format(
+                        "Last backup {0} · {1} written",
+                        latest.FinishedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                        Backup.BackupSettingsPanel.FormatBytes(latest.VaultBytesWritten));
+                }
+                else
+                {
+                    BackupHeaderText = Services.Localization.UiText.Tr("Ready");
+                    BackupDetailText = Services.Localization.UiText.Tr("Automatic Time Machine backups enabled");
+                }
+            }
+        }
+
         // ---- Battery card ----
 
         private bool _hasBattery;
@@ -626,6 +698,7 @@ namespace Kil0bitSystemMonitor.ViewModels
             var m = _history.Latest;
 
             UpdateBattery(m);
+            UpdateBackup();
 
             // CPU
             CpuValueText = $"{(int)m.CpuUsage}%";

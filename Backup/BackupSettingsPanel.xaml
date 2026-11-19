@@ -1,0 +1,347 @@
+<UserControl x:Class="Kil0bitSystemMonitor.Backup.BackupSettingsPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.modernwpf.com/2019"
+    xmlns:loc="clr-namespace:Kil0bitSystemMonitor.Services.Localization"
+    xmlns:helpers="clr-namespace:Kil0bitSystemMonitor.Helpers"
+    xmlns:ctrl="clr-namespace:Kil0bitSystemMonitor.Controls"
+    MinWidth="360">
+    <UserControl.Resources>
+        <Style x:Key="CardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlElevationBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="20,18"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="HintStyle" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.68"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="StagePillStyle" TargetType="Border">
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="#14FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#24FFFFFF"/>
+        </Style>
+        <Style x:Key="MetricBoxStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlElevationBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Text="{loc:Text 'Time Machine'}" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,8"/>
+        <TextBlock Text="{loc:Text 'Automatic, encrypted point-in-time backups for MicaStats, MicaPad, and your important folders. Only changed chunks are stored, and you can compare or restore any earlier version.'}"
+                   Opacity="0.68" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
+
+        <!-- Card 1: Enable, Status & Quick Actions -->
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="21" Background="#263FD2E4" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <ui:FontIcon Glyph="&#xE81C;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                        <TextBlock Text="{loc:Text 'Automatic Time Machine backups'}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{loc:Text 'Keeps hourly snapshots for 24 hours, daily snapshots for 30 days, and weekly snapshots for older months.'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <ui:ToggleSwitch x:Name="EnabledToggle" Grid.Column="2" Toggled="OnEnabledToggled"
+                                     AutomationProperties.Name="{loc:Text 'Automatic Time Machine backups'}"/>
+                </Grid>
+
+                <TextBlock x:Name="VaultStatusText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,14,0,4"/>
+                <TextBlock x:Name="LatestSnapshotText" Style="{StaticResource HintStyle}" Margin="0,0,0,12"/>
+
+                <WrapPanel VerticalAlignment="Center" Margin="0,0,0,10">
+                    <TextBlock Text="{loc:Text 'Backup frequency'}" VerticalAlignment="Center" Margin="0,0,10,6"/>
+                    <ComboBox x:Name="IntervalCombo" MinWidth="200" Margin="0,0,16,6" SelectionChanged="OnIntervalChanged"
+                              AutomationProperties.Name="{loc:Text 'Backup frequency'}">
+                        <ComboBoxItem Content="{loc:Text 'Every 15 minutes'}" Tag="15"/>
+                        <ComboBoxItem Content="{loc:Text 'Every hour (Recommended)'}" Tag="60"/>
+                        <ComboBoxItem Content="{loc:Text 'Every 4 hours'}" Tag="240"/>
+                        <ComboBoxItem Content="{loc:Text 'Once a day'}" Tag="1440"/>
+                    </ComboBox>
+                </WrapPanel>
+
+                <WrapPanel>
+                    <Button x:Name="BackUpNowButton" Content="{loc:Text 'Back up now'}" helpers:ButtonIcon.Glyph="&#xE898;"
+                            Style="{StaticResource AccentButtonStyle}" Click="OnBackUpNow" Padding="14,7" Margin="0,0,8,6"/>
+                    <Button x:Name="PinMilestoneButton" Content="{loc:Text 'Back up &amp; pin milestone'}" helpers:ButtonIcon.Glyph="&#xE718;"
+                            Click="OnBackUpPinned" Padding="14,7" Margin="0,0,8,6"/>
+                    <Button x:Name="BrowseTimelineButton" Content="{loc:Text 'Browse Time Machine…'}" helpers:ButtonIcon.Glyph="&#xE81C;"
+                            Click="OnBrowseTimeline" Padding="14,7" Margin="0,0,8,6"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Card 2: Informative 5-Stage Live Backup Progress Inspector -->
+        <Border x:Name="LiveProgressCard" Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="21" Background="#263FD2E4" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <ui:FontIcon Glyph="&#xE9D9;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="ProgressStageTitle" Text="{loc:Text 'Backup progress'}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="ProgressSummarySubtitle" Style="{StaticResource HintStyle}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <TextBlock x:Name="ProgressEtaText" Grid.Column="2" FontSize="13.5" FontWeight="SemiBold" Foreground="#3FD2E4"
+                               VerticalAlignment="Center" Margin="12,0,0,0"/>
+                </Grid>
+
+                <!-- 5-Stage Stepper -->
+                <WrapPanel x:Name="StageStepperPanel" Margin="0,0,0,8">
+                    <Border x:Name="Stage1Pill" Style="{StaticResource StagePillStyle}">
+                        <TextBlock x:Name="Stage1Text" Text="{loc:Text '1. Prepare'}" FontSize="11.5"/>
+                    </Border>
+                    <Border x:Name="Stage2Pill" Style="{StaticResource StagePillStyle}">
+                        <TextBlock x:Name="Stage2Text" Text="{loc:Text '2. Scan changes'}" FontSize="11.5"/>
+                    </Border>
+                    <Border x:Name="Stage3Pill" Style="{StaticResource StagePillStyle}">
+                        <TextBlock x:Name="Stage3Text" Text="{loc:Text '3. Back up'}" FontSize="11.5"/>
+                    </Border>
+                    <Border x:Name="Stage4Pill" Style="{StaticResource StagePillStyle}">
+                        <TextBlock x:Name="Stage4Text" Text="{loc:Text '4. Commit'}" FontSize="11.5"/>
+                    </Border>
+                    <Border x:Name="Stage5Pill" Style="{StaticResource StagePillStyle}">
+                        <TextBlock x:Name="Stage5Text" Text="{loc:Text '5. Thin history'}" FontSize="11.5"/>
+                    </Border>
+                </WrapPanel>
+
+                <!-- Pause / Throttle Reason Callout -->
+                <Border x:Name="PauseBanner" Background="#26E8A53C" BorderBrush="#66E8A53C" BorderThickness="1"
+                        CornerRadius="8" Padding="12,9" Margin="0,0,0,10" Visibility="Collapsed">
+                    <DockPanel>
+                        <Button x:Name="ResumeOnceButton" DockPanel.Dock="Right" Content="{loc:Text 'Resume now'}"
+                                helpers:ButtonIcon.Glyph="&#xE768;" Click="OnResumeOnce" Padding="10,4" Margin="12,0,0,0"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:FontIcon Glyph="&#xE7BA;" FontSize="15" Foreground="#E8A53C" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="PauseReasonText" Foreground="#F5D08A" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <ProgressBar x:Name="StageProgressBar" Minimum="0" Maximum="100" Height="8" Margin="0,0,0,12"
+                             AutomationProperties.Name="{loc:Text 'Backup progress'}"/>
+
+                <!-- 4 Live Telemetry Readouts -->
+                <UniformGrid Columns="2" Margin="0,0,0,4">
+                    <Border Style="{StaticResource MetricBoxStyle}">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Text 'CHANGED DATA'}" FontSize="10.5" Opacity="0.6" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="ChangedDataValueText" Text="—" FontSize="13.5" FontWeight="SemiBold" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MetricBoxStyle}" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Text 'DEDUPLICATION &amp; SAVINGS'}" FontSize="10.5" Opacity="0.6" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="SavingsValueText" Text="—" FontSize="13.5" FontWeight="SemiBold" Foreground="#34D399" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MetricBoxStyle}">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Text 'CHUNKS'}" FontSize="10.5" Opacity="0.6" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="ChunksValueText" Text="—" FontSize="13" FontWeight="SemiBold" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MetricBoxStyle}" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Text 'THROUGHPUT'}" FontSize="10.5" Opacity="0.6" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="ThroughputValueText" Text="—" FontSize="13" FontWeight="SemiBold" Foreground="#3FD2E4" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <!-- 60-Second Dual Throughput Graph (Scan vs Vault Write) -->
+                <Border Background="#18000000" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,2,0,8">
+                    <StackPanel>
+                        <ctrl:HistoryBarGraph x:Name="ThroughputGraph" Height="48" Mode="Mirrored" Max="0"/>
+                        <WrapPanel Margin="0,6,0,0">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                <Ellipse Width="7" Height="7" Fill="#3FD2E4" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <TextBlock Text="{loc:Text 'Source scan rate (below)'}" FontSize="11" Opacity="0.72"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="7" Height="7" Fill="#FF5147" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <TextBlock Text="{loc:Text 'Vault write rate (above)'}" FontSize="11" Opacity="0.72"/>
+                            </StackPanel>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock x:Name="CurrentFileText" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
+
+                <WrapPanel x:Name="ActiveRunControls" Visibility="Collapsed">
+                    <Button x:Name="PauseResumeButton" Content="{loc:Text 'Pause'}" helpers:ButtonIcon.Glyph="&#xE769;"
+                            Click="OnPauseResume" Padding="12,6" Margin="0,0,8,6"/>
+                    <Button x:Name="CancelRunButton" Content="{loc:Text 'Cancel backup'}" helpers:ButtonIcon.Glyph="&#xE711;"
+                            Click="OnCancelRun" Padding="12,6" Margin="0,0,8,6"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Card 3: Vault Destination & Encryption -->
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="21" Background="#263FD2E4" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <ui:FontIcon Glyph="&#xE8D7;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{loc:Text 'Backup vault &amp; encryption'}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{loc:Text 'Choose a folder on an external USB drive, secondary SSD/HDD, or NAS network share. Data is encrypted with AES-256-GCM before being written.'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="{loc:Text 'Vault folder'}" FontWeight="SemiBold" FontSize="12" Margin="0,2,0,5"/>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBox x:Name="VaultPathBox" Padding="10,7" LostFocus="OnVaultPathCommitted" KeyDown="OnVaultPathKeyDown"
+                             AutomationProperties.Name="{loc:Text 'Vault folder'}"/>
+                    <Button Grid.Column="1" Content="{loc:Text 'Choose folder…'}" helpers:ButtonIcon.Glyph="&#xE838;"
+                            Click="OnBrowseVaultFolder" Padding="12,7" Margin="8,0,0,0"/>
+                </Grid>
+
+                <Border x:Name="PassphrasePanel" Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                        BorderBrush="{DynamicResource SystemControlElevationBorderBrush}" BorderThickness="1"
+                        CornerRadius="8" Padding="14,12" Margin="0,12,0,0" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock x:Name="PassphrasePromptTitle" Text="{loc:Text 'Set a recovery passphrase'}" FontWeight="SemiBold" FontSize="14"/>
+                        <TextBlock Text="{loc:Text 'Keep this passphrase safe: scheduled backups on this PC unlock automatically, and this passphrase lets you restore your vault onto a brand-new PC if this machine is lost.'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,8"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <PasswordBox x:Name="PassphraseBox" Padding="10,7" KeyDown="OnPassphraseKeyDown"
+                                         AutomationProperties.Name="{loc:Text 'Recovery passphrase'}"/>
+                            <Button x:Name="InitOrUnlockButton" Grid.Column="1" Content="{loc:Text 'Create encrypted vault'}"
+                                    helpers:ButtonIcon.Glyph="&#xE72E;" Style="{StaticResource AccentButtonStyle}"
+                                    Click="OnInitOrUnlockVault" Padding="14,7" Margin="8,0,0,0"/>
+                        </Grid>
+                        <TextBlock x:Name="PassphraseFeedbackText" Foreground="#FF8A80" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
+                    </StackPanel>
+                </Border>
+
+                <WrapPanel Margin="0,12,0,0">
+                    <Button x:Name="VerifyVaultButton" Content="{loc:Text 'Verify vault integrity'}" helpers:ButtonIcon.Glyph="&#xE73E;"
+                            Click="OnVerifyVault" Padding="12,6" Margin="0,0,12,4"/>
+                    <TextBlock x:Name="IntegrityResultText" Style="{StaticResource HintStyle}" VerticalAlignment="Center"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Card 4: Protected Folders & Smart Pause / Exclusions -->
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="21" Background="#263FD2E4" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <ui:FontIcon Glyph="&#xE8B7;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{loc:Text 'Protected folders &amp; rules'}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{loc:Text 'Select which folders to include. Temporary caches, node_modules, bin/obj, and the backup vault itself are excluded automatically.'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <CheckBox x:Name="IncludeMicaStatsCheck" Content="{loc:Text 'MicaStats &amp; MicaPad workspace (notes, task dates, vault, meeting transcripts, settings)'}"
+                          Checked="OnScopeChanged" Unchecked="OnScopeChanged" Margin="0,2,0,4"/>
+                <CheckBox x:Name="IncludeDocumentsCheck" Content="{loc:Text 'Documents'}"
+                          Checked="OnScopeChanged" Unchecked="OnScopeChanged" Margin="0,0,0,4"/>
+                <CheckBox x:Name="IncludeDesktopCheck" Content="{loc:Text 'Desktop'}"
+                          Checked="OnScopeChanged" Unchecked="OnScopeChanged" Margin="0,0,0,4"/>
+                <CheckBox x:Name="IncludePicturesCheck" Content="{loc:Text 'Pictures'}"
+                          Checked="OnScopeChanged" Unchecked="OnScopeChanged" Margin="0,0,0,10"/>
+
+                <WrapPanel Margin="0,2,0,6">
+                    <Button x:Name="AddCustomFolderButton" Content="{loc:Text 'Add folder…'}" helpers:ButtonIcon.Glyph="&#xE710;"
+                            Click="OnAddCustomFolder" Padding="12,6" Margin="0,0,8,4"/>
+                </WrapPanel>
+
+                <ItemsControl x:Name="CustomFoldersList" AutomationProperties.Name="{loc:Text 'Additional protected folders'}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                                    BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
+                                    BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,3,0,3">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                                    <Button Grid.Column="1" Content="{loc:Text 'Remove'}" helpers:ButtonIcon.Glyph="&#xE74D;"
+                                            Tag="{Binding}" Click="OnRemoveCustomFolder" Padding="10,4"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="{loc:Text 'Extra excluded names or extensions (comma-separated, e.g. *.iso, Downloads)'}"
+                           FontWeight="SemiBold" FontSize="12" Margin="0,12,0,5"/>
+                <TextBox x:Name="ExclusionsBox" Padding="10,7" LostFocus="OnExclusionsCommitted" KeyDown="OnExclusionsKeyDown"
+                         AutomationProperties.Name="{loc:Text 'Extra excluded names or extensions'}"/>
+
+                <WrapPanel Margin="0,12,0,0">
+                    <CheckBox x:Name="PauseFullscreenCheck" Content="{loc:Text 'Pause during fullscreen apps'}"
+                              Checked="OnScopeChanged" Unchecked="OnScopeChanged" Margin="0,0,18,4"/>
+                    <CheckBox x:Name="PauseMeetingCheck" Content="{loc:Text 'Pause during active meetings'}"
+                              Checked="OnScopeChanged" Unchecked="OnScopeChanged" Margin="0,0,18,4"/>
+                    <CheckBox x:Name="PauseBatteryCheck" Content="{loc:Text 'Pause below 25% battery'}"
+                              Checked="OnScopeChanged" Unchecked="OnScopeChanged" Margin="0,0,0,4"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Card 5: Recent Backup Runs & Skipped-File Diagnostics -->
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="21" Background="#263FD2E4" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <ui:FontIcon Glyph="&#xE9F9;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{loc:Text 'Recent backup runs'}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{loc:Text 'Shows recent snapshots, space saved, and any files skipped because another application held an exclusive lock.'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock x:Name="NoRunsText" Text="{loc:Text 'No backup runs recorded yet.'}" Style="{StaticResource HintStyle}"/>
+                <ItemsControl x:Name="RecentRunsList" AutomationProperties.Name="{loc:Text 'Recent backup runs'}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                                    BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,4,0,4">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding StatusBadge}" FontWeight="SemiBold"
+                                                   Foreground="{Binding StatusBrush}" FontSize="12"/>
+                                        <TextBlock Text="{Binding Headline}" FontWeight="SemiBold" FontSize="13"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding MetricsLine}" Opacity="0.72" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    <TextBlock Text="{Binding SkippedLine}" Foreground="#F5D08A" FontSize="11.5" TextWrapping="Wrap"
+                                               Margin="0,4,0,0" Visibility="{Binding SkippedVisibility}"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

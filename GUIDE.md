@@ -71,6 +71,23 @@ Only paired devices can watch, and they can only watch. The link is encrypted wi
 
 ---
 
+## 🕰️ Time Machine Backup
+
+Protect **MicaStats & MicaPad** (notes, task dates, encrypted vault, meeting transcripts, settings) and your important folders with automatic, deduplicated, AES-256-GCM encrypted point-in-time snapshots.
+
+1. Open **Settings → Time Machine**, choose a destination folder on an external USB drive, secondary SSD/HDD, or network share (`\\NAS\Backups`), and set a **Recovery passphrase**.
+   - Scheduled backups on this PC unlock automatically via Windows DPAPI, while your recovery passphrase lets you unlock and restore the vault onto a brand-new PC if this machine is lost.
+2. Choose which folders to include (*MicaStats & MicaPad workspace*, *Documents*, *Desktop*, *Pictures*, or **Add folder…**) and turn on **Automatic Time Machine backups**.
+   - Retains **hourly snapshots for 24 hours**, **daily for 30 days**, and **weekly for older history**, plus any **pinned milestone** snapshots.
+3. **Informative 5-Stage Progress Tracking:** While a backup runs, **Settings → Time Machine** (and the compact **TIME MACHINE** card in the Stats Panel) shows the active stage (*1. Prepare → 2. Scan changes → 3. Back up → 4. Commit → 5. Thin history*), actual changed bytes, deduplication space savings, a live 60-second **Scan vs. Vault Write** graph, and explicit pause reasons (fullscreen games, active meetings, `< 25%` battery, or an unplugged drive).
+4. **Browse & Restore:** Open **Browse Time Machine…** (or right-click the overlay → **Time Machine…**) to step across snapshots on the timeline, filter to **Changed versions only**, search across all dates to find deleted files, inspect an inline diff against the current file on disk, and choose **Restore Copy** (safe non-destructive copy beside the original), **Restore to Folder…**, or **Replace Current…**.
+
+### ไทม์แมชชีน (สำรองข้อมูลย้อนเวลา)
+
+เปิด **การตั้งค่า → ไทม์แมชชีน** เลือกโฟลเดอร์เก็บข้อมูลบนไดรฟ์ USB ดิสก์สำรอง หรือเครือข่าย (`\\NAS\Backups`) แล้วตั้ง **วลีรหัสกู้คืน** ระบบเข้ารหัสทุกชิ้นข้อมูลด้วย AES-256-GCM และปลดล็อกอัตโนมัติบนพีซีเครื่องนี้ ส่วนวลีรหัสกู้คืนใช้เปิดคลังข้อมูลบนพีซีเครื่องใหม่ได้ทันที เก็บสแนปช็อตรายชั่วโมง 24 ชั่วโมง รายวัน 30 วัน และรายสัปดาห์สำหรับเดือนก่อนหน้า พร้อมแผงติดตามความคืบหน้า 5 ขั้นตอนแบบสด แสดงปริมาณข้อมูลที่ประหยัดได้ กราฟความเร็วอ่าน/เขียน และสาเหตุการหยุดพักอัตโนมัติ เปิด **เรียกดูไทม์แมชชีน…** เพื่อเลื่อนดูเวลา เปรียบเทียบความต่างของไฟล์ และกู้คืนเป็นสำเนาอย่างปลอดภัย
+
+---
+
 ## 🛠️ Getting Started
 
 ### 1. Installation

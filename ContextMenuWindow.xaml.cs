@@ -76,6 +76,12 @@ namespace Kil0bitSystemMonitor
                 this.Close();
             });
 
+            var timeMachineItem = CreateItem(UiText.Tr("Time Machine…"), "\uE81C", () =>
+            {
+                App.OpenBackupTimeline();
+                this.Close();
+            });
+
             var settingsItem = CreateItem(UiText.Tr("Settings"), UiGlyphs.System, () =>
             {
                 App.OpenSettings(_viewModel, _config);
@@ -126,6 +132,7 @@ namespace Kil0bitSystemMonitor
             menu.Items.Add(statsItem);
             menu.Items.Add(hardwareItem);
             menu.Items.Add(diagnosticsItem);
+            menu.Items.Add(timeMachineItem);
             menu.Items.Add(new Separator());
             menu.Items.Add(settingsItem);
             menu.Items.Add(processesItem);

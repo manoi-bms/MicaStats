@@ -784,6 +784,41 @@ namespace Kil0bitSystemMonitor.Models
             get => _remoteDisplayDevices;
             set => Set(ref _remoteDisplayDevices, value ?? new());
         }
+
+        // Time Machine backup ("MicaVault"): off by default; unlocks silently via local DPAPI or via recovery passphrase.
+        private bool _backupEnabled;
+        private string _backupVaultPath = "";
+        private int _backupIntervalMinutes = 60;
+        private bool _backupIncludeMicaStats = true;
+        private bool _backupIncludeDocuments;
+        private bool _backupIncludeDesktop;
+        private bool _backupIncludePictures;
+        private System.Collections.Generic.List<string> _backupCustomFolders = new();
+        private System.Collections.Generic.List<string> _backupCustomExclusions = new();
+        private bool _backupPauseInFullscreen = true;
+        private bool _backupPauseInMeeting = true;
+        private bool _backupPauseOnLowBattery = true;
+
+        public bool BackupEnabled { get => _backupEnabled; set => Set(ref _backupEnabled, value); }
+        public string BackupVaultPath { get => _backupVaultPath; set => Set(ref _backupVaultPath, (value ?? "").Trim()); }
+        public int BackupIntervalMinutes { get => _backupIntervalMinutes; set => Set(ref _backupIntervalMinutes, Math.Clamp(value, 15, 1440)); }
+        public bool BackupIncludeMicaStats { get => _backupIncludeMicaStats; set => Set(ref _backupIncludeMicaStats, value); }
+        public bool BackupIncludeDocuments { get => _backupIncludeDocuments; set => Set(ref _backupIncludeDocuments, value); }
+        public bool BackupIncludeDesktop { get => _backupIncludeDesktop; set => Set(ref _backupIncludeDesktop, value); }
+        public bool BackupIncludePictures { get => _backupIncludePictures; set => Set(ref _backupIncludePictures, value); }
+        public System.Collections.Generic.List<string> BackupCustomFolders
+        {
+            get => _backupCustomFolders;
+            set => Set(ref _backupCustomFolders, value ?? new());
+        }
+        public System.Collections.Generic.List<string> BackupCustomExclusions
+        {
+            get => _backupCustomExclusions;
+            set => Set(ref _backupCustomExclusions, value ?? new());
+        }
+        public bool BackupPauseInFullscreen { get => _backupPauseInFullscreen; set => Set(ref _backupPauseInFullscreen, value); }
+        public bool BackupPauseInMeeting { get => _backupPauseInMeeting; set => Set(ref _backupPauseInMeeting, value); }
+        public bool BackupPauseOnLowBattery { get => _backupPauseOnLowBattery; set => Set(ref _backupPauseOnLowBattery, value); }
         public string StackChanDeviceAddress { get => _stackChanDeviceAddress; set => Set(ref _stackChanDeviceAddress, (value ?? "").Trim()); }
         public string StackChanDeviceName { get => _stackChanDeviceName; set => Set(ref _stackChanDeviceName, (value ?? "").Trim()); }
         public bool StackChanReactToLoad { get => _stackChanReactToLoad; set => Set(ref _stackChanReactToLoad, value); }

@@ -252,6 +252,19 @@ namespace Kil0bitSystemMonitor
 
         private void OnOpenDiagnostics(object sender, RoutedEventArgs e) => DiagnosticsWindow.ShowDiagnostics();
 
+        private void OnOpenTimeMachine(object sender, RoutedEventArgs e) => App.OpenBackupTimeline();
+
+        private void OnOpenBackupSettings(object sender, RoutedEventArgs e) => App.ShowSettingsSection("Backup");
+
+        private void OnToggleBackupPause(object sender, RoutedEventArgs e)
+        {
+            if (App.Backup is { } backup)
+            {
+                backup.SetManualPause(!backup.IsManualPaused);
+                _vm.Refresh();
+            }
+        }
+
         private bool _openAnimated;
 
         /// <summary>

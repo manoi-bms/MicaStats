@@ -325,6 +325,7 @@ namespace Kil0bitSystemMonitor
             StartStackChan(config);
             StartRemoteDisplay(config);
             StartTurzx(config);
+            StartBackup(config);
 
             // The 7-day history now, and the assistant and the MCP servers as they are added (App.Ai.cs).
             StartAi(config, m_telemetry, m_history, Dispatcher);
@@ -932,6 +933,7 @@ namespace Kil0bitSystemMonitor
                 StopStackChan();
                 StopRemoteDisplay();
                 StopTurzx();
+                StopBackup();
                 // The watchdog owns nothing else here — its scans are a static kernel snapshot,
                 // not a lease on m_history or SharedProcessSampler — so stopping it first just
                 // silences its timer earliest; it does not have to precede anything below it.

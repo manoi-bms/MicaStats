@@ -142,3 +142,18 @@ _Avoid_: Recording, automatic reply
 
 **Playback device**:
 The output device on which speech output is heard. It can be the same device as the meeting's output source, in which case the speech is also audible to that source.
+
+**Backup vault**:
+An encrypted destination folder on a local disk, USB drive, or network share holding deduplicated backup history for MicaStats data and selected user folders. Unlocking on a new PC uses the recovery passphrase; scheduled runs on this PC unlock automatically.
+
+**Backup snapshot**:
+A point-in-time record of protected folders inside a backup vault. Unchanged files share stored data with earlier snapshots; pinned snapshots are excluded from automatic hourly/daily/weekly thinning.
+
+**Recovery passphrase**:
+The owner-chosen secret that protects a backup vault's master keys so backups remain recoverable on another PC if this machine is lost or reinstalled.
+
+**Backup progress**:
+The live, five-stage report of an active backup—preparing, scanning changes, backing up, committing, and thinning—showing actual changed bytes, source vs. vault write throughput, deduplication savings, and any explicit pause or skipped-file reason.
+
+**Time Machine browser**:
+The window for stepping across backup snapshots on a timeline, filtering to dates where a file changed, comparing text differences against the current file on disk, and restoring either a safe copy or a replacement.

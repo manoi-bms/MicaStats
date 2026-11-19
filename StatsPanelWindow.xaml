@@ -738,6 +738,61 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Time Machine live backup card -->
+                <Border>
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShowBackupCard}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <Grid Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource CardIcon}" Text="&#xE81C;" />
+                                <TextBlock Style="{StaticResource CardHeader}" Text="{loc:Text 'TIME MACHINE'}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource HeaderValue}" HorizontalAlignment="Right"
+                                       Text="{Binding BackupHeaderText}" />
+                        </Grid>
+
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding BackupPercent, Mode=OneWay}"
+                                     Height="5" Foreground="{StaticResource DataCyan}" Background="#26FFFFFF" Margin="0,0,0,6">
+                            <ProgressBar.Style>
+                                <Style TargetType="ProgressBar">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsBackupActive}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ProgressBar.Style>
+                        </ProgressBar>
+
+                        <TextBlock Style="{StaticResource SubLabel}" Text="{Binding BackupDetailText}" TextWrapping="Wrap" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Click="OnToggleBackupPause">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource QuickButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsBackupActive}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <TextBlock Text="{Binding BackupPauseText}" />
+                            </Button>
+                            <Button Style="{StaticResource QuickButton}" Content="{loc:Text 'Time Machine…'}" Click="OnOpenTimeMachine" />
+                            <Button Style="{StaticResource QuickButton}" Content="{loc:Text 'Backup Settings'}" Click="OnOpenBackupSettings" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- Processes card -->
                 <Border Margin="0">
                     <Border.Style>

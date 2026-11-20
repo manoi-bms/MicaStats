@@ -7,10 +7,20 @@ namespace Kil0bitSystemMonitor.Services.Capture;
 public sealed record OcrLanguageOption(
     string Tag,
     string DisplayName,
-    bool IsAiVision = false)
+    bool IsAiVision = false,
+    bool IsCustomApi = false)
 {
     public const string AutoTag = "";
+    public const string CustomApiTag = "custom";
     public const string AiVisionTag = "ai";
+}
+
+/// <summary>Protocol modes supported by the dedicated Custom OCR API in Settings → Capture.</summary>
+public static class CustomOcrApiModes
+{
+    public const string OpenAiVision = "OpenAiVision";
+    public const string MultipartForm = "MultipartForm";
+    public const string JsonBase64 = "JsonBase64";
 }
 
 /// <summary>One word recognized by <see cref="ScreenOcrService"/>, in native capture image pixels.</summary>

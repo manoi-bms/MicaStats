@@ -266,8 +266,9 @@ Unless you turn it off, each capture opens in an annotation editor:
 - **Extract Text (O)** — opens the **EXTRACTED TEXT** side drawer on any capture (including
   tall scrolling captures and cropped/redacted views), highlights detected text lines on the
   screenshot so you can click a line to jump straight to it, lets you switch between fast offline
-  **Windows OCR** and **AI Vision (Multi-language / Thai)**, and offers one-click **Copy Text**
-  or **Open in MicaPad**
+  **Windows OCR**, your own **Custom OCR API** (OpenAI Vision `/chat/completions`, HTTP Multipart
+  Upload `file`, or HTTP JSON Base64, configured independently in **Settings → Capture**), and
+  **AI Vision (Multi-language / Thai)**, and offers one-click **Copy Text** or **Open in MicaPad**
 - **Copy** (Ctrl+C), **Save** (Ctrl+S), **Save as…**, or **Pin** the capture on top of every
   window — drag it, scale it with the wheel, Esc to dismiss
 

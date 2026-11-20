@@ -3,11 +3,14 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Drawing.Text;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -72,6 +75,12 @@ public static class ScreenOcrService
         }
 
         list.Add(new OcrLanguageOption(
+            OcrLanguageOption.CustomApiTag,
+            UiText.Tr("Custom OCR API"),
+            IsAiVision: false,
+            IsCustomApi: true));
+
+        list.Add(new OcrLanguageOption(
             OcrLanguageOption.AiVisionTag,
             UiText.Tr("AI Vision (Multi-language / Thai)"),
             IsAiVision: true));
@@ -110,6 +119,10 @@ public static class ScreenOcrService
         ArgumentNullException.ThrowIfNull(image);
 
         string tag = (languageOrEngineTag ?? string.Empty).Trim();
+        if (string.Equals(tag, OcrLanguageOption.CustomApiTag, StringComparison.OrdinalIgnoreCase))
+        {
+            return await RecognizeWithCustomApiAsync(image, config, secrets, aiHttpHandler, cancellationToken).ConfigureAwait(false);
+        }
         if (string.Equals(tag, OcrLanguageOption.AiVisionTag, StringComparison.OrdinalIgnoreCase))
         {
             return await RecognizeWithAiAsync(image, config, secrets, aiHttpHandler, cancellationToken).ConfigureAwait(false);
@@ -657,6 +670,352 @@ public static class ScreenOcrService
             EngineLabel: modelLabel,
             LanguageTag: OcrLanguageOption.AiVisionTag,
             UsedAiVision: true);
+    }
+
+    /// <summary>
+    /// Calls the dedicated Custom OCR API configured in Settings → Capture (supporting OpenAI Vision
+    /// <c>/chat/completions</c>, HTTP <c>multipart/form-data</c> file upload, and HTTP JSON Base64).
+    /// </summary>
+    public static async Task<ScreenOcrResult> RecognizeWithCustomApiAsync(
+        BitmapSource image,
+        AppConfig? config = null,
+        SecretStore? secrets = null,
+        HttpMessageHandler? httpHandler = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+
+        var cfg = config ?? App.ConfigService?.Config;
+        if (cfg == null)
+        {
+            return new ScreenOcrResult(
+                string.Empty,
+                Array.Empty<OcrDetectedLine>(),
+                UiText.Tr("Custom OCR API"),
+                OcrLanguageOption.CustomApiTag,
+                UsedAiVision: false,
+                Warning: UiText.Tr("Configure your Custom OCR API URL in Settings → Capture."));
+        }
+
+        string rawUrl = (cfg.CaptureOcrApiUrl ?? string.Empty).Trim();
+        if (!Uri.TryCreate(rawUrl, UriKind.Absolute, out Uri? baseUri) ||
+            (baseUri.Scheme != Uri.UriSchemeHttp && baseUri.Scheme != Uri.UriSchemeHttps))
+        {
+            return new ScreenOcrResult(
+                string.Empty,
+                Array.Empty<OcrDetectedLine>(),
+                UiText.Tr("Custom OCR API"),
+                OcrLanguageOption.CustomApiTag,
+                UsedAiVision: false,
+                Warning: UiText.Tr("Enter a valid http:// or https:// Custom OCR API URL in Settings → Capture."));
+        }
+
+        var store = secrets ?? new SecretStore(SecretStore.DefaultPath);
+        string? rawKey = store.Get(SecretNames.CaptureOcrKey)?.Trim();
+        string mode = cfg.CaptureOcrApiMode ?? CustomOcrApiModes.OpenAiVision;
+        string model = (cfg.CaptureOcrApiModel ?? string.Empty).Trim();
+        string fieldName = string.IsNullOrWhiteSpace(cfg.CaptureOcrApiFieldName) ? "file" : cfg.CaptureOcrApiFieldName.Trim();
+
+        var pngBands = EncodePngBands(image, maxBandHeight: 4096);
+        using HttpClient http = AiProviderFactory.NewHttpClient(
+            httpHandler ?? new SocketsHttpHandler(),
+            owned: httpHandler == null,
+            TimeSpan.FromSeconds(60));
+
+        var pieces = new List<string>(pngBands.Count);
+
+        for (int i = 0; i < pngBands.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using HttpRequestMessage req = BuildCustomOcrRequest(baseUri, mode, model, fieldName, rawKey, pngBands[i]);
+            using HttpResponseMessage resp = await http.SendAsync(req, cancellationToken).ConfigureAwait(false);
+            string body = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+
+            if (!resp.IsSuccessStatusCode)
+            {
+                string snippet = body.Length > 240 ? body[..240] + "…" : body;
+                return new ScreenOcrResult(
+                    string.Empty,
+                    Array.Empty<OcrDetectedLine>(),
+                    UiText.Tr("Custom OCR API"),
+                    OcrLanguageOption.CustomApiTag,
+                    UsedAiVision: false,
+                    Warning: UiText.Format("Custom OCR API returned HTTP {0}: {1}", (int)resp.StatusCode, string.IsNullOrWhiteSpace(snippet) ? resp.ReasonPhrase ?? "Error" : snippet.Trim()));
+            }
+
+            string? mediaType = resp.Content.Headers.ContentType?.MediaType;
+            string extracted = ExtractTextFromCustomOcrResponse(body, mediaType);
+            if (!string.IsNullOrWhiteSpace(extracted))
+                pieces.Add(extracted);
+        }
+
+        string label = !string.IsNullOrEmpty(model)
+            ? $"Custom OCR ({model})"
+            : $"Custom OCR ({baseUri.Host})";
+
+        return new ScreenOcrResult(
+            Text: string.Join("\n", pieces),
+            Lines: Array.Empty<OcrDetectedLine>(),
+            EngineLabel: label,
+            LanguageTag: OcrLanguageOption.CustomApiTag,
+            UsedAiVision: false);
+    }
+
+    /// <summary>
+    /// Verifies the configured Custom OCR API end-to-end by rendering a synthetic in-memory PNG
+    /// (<c>"MicaStats OCR 2026"</c>) and checking the HTTP response.
+    /// </summary>
+    public static async Task<(bool Success, string Message)> TestCustomApiAsync(
+        AppConfig config,
+        SecretStore? secrets = null,
+        HttpMessageHandler? httpHandler = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+
+        BitmapSource synthetic;
+        using (var bmp = new Bitmap(420, 96, PixelFormat.Format32bppArgb))
+        {
+            using var g = Graphics.FromImage(bmp);
+            g.Clear(Color.White);
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            using var font = new System.Drawing.Font("Segoe UI", 20f, System.Drawing.FontStyle.Regular);
+            g.DrawString("MicaStats OCR 2026", font, System.Drawing.Brushes.Black, 18f, 24f);
+            synthetic = ScreenCaptureEngine.ToBitmapSource(bmp);
+        }
+
+        try
+        {
+            var result = await RecognizeWithCustomApiAsync(synthetic, config, secrets, httpHandler, cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(result.Warning))
+                return (false, result.Warning);
+
+            if (string.IsNullOrWhiteSpace(result.Text))
+                return (true, UiText.Tr("Connected, but the endpoint returned empty text."));
+
+            string preview = result.Text.Replace('\n', ' ').Trim();
+            if (preview.Length > 80) preview = preview[..80] + "…";
+            return (true, UiText.Format("Connected — recognized: {0}", preview));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return (false, UiText.Format("Connection failed: {0}", ex.Message));
+        }
+    }
+
+    private static HttpRequestMessage BuildCustomOcrRequest(
+        Uri configuredUri,
+        string mode,
+        string model,
+        string fieldName,
+        string? apiKey,
+        byte[] pngBytes)
+    {
+        HttpRequestMessage req;
+
+        if (string.Equals(mode, CustomOcrApiModes.MultipartForm, StringComparison.OrdinalIgnoreCase))
+        {
+            req = new HttpRequestMessage(HttpMethod.Post, configuredUri);
+            var form = new MultipartFormDataContent();
+            var filePart = new ByteArrayContent(pngBytes);
+            filePart.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            form.Add(filePart, string.IsNullOrWhiteSpace(fieldName) ? "file" : fieldName, "capture.png");
+            if (!string.IsNullOrWhiteSpace(model))
+                form.Add(new StringContent(model, Encoding.UTF8), "model");
+            req.Content = form;
+        }
+        else if (string.Equals(mode, CustomOcrApiModes.JsonBase64, StringComparison.OrdinalIgnoreCase))
+        {
+            req = new HttpRequestMessage(HttpMethod.Post, configuredUri);
+            string b64 = Convert.ToBase64String(pngBytes);
+            string dataUrl = "data:image/png;base64," + b64;
+
+            object payload;
+            if (configuredUri.AbsolutePath.EndsWith("/ocr", StringComparison.OrdinalIgnoreCase) &&
+                configuredUri.Host.Contains("mistral", StringComparison.OrdinalIgnoreCase))
+            {
+                payload = new
+                {
+                    model = string.IsNullOrWhiteSpace(model) ? "mistral-ocr-latest" : model,
+                    document = new { type = "image_url", image_url = dataUrl },
+                };
+            }
+            else
+            {
+                payload = new
+                {
+                    image = b64,
+                    image_url = dataUrl,
+                    mime_type = "image/png",
+                    model = string.IsNullOrWhiteSpace(model) ? null : model,
+                };
+            }
+
+            string json = JsonSerializer.Serialize(payload);
+            req.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        }
+        else
+        {
+            // Default: OpenAiVision (/v1/chat/completions or full endpoint URL).
+            Uri endpoint = ResolveOpenAiCompletionsUri(configuredUri);
+            req = new HttpRequestMessage(HttpMethod.Post, endpoint);
+            string dataUrl = "data:image/png;base64," + Convert.ToBase64String(pngBytes);
+
+            var payload = new
+            {
+                model = string.IsNullOrWhiteSpace(model) ? "default" : model,
+                temperature = 0,
+                max_tokens = 4000,
+                messages = new object[]
+                {
+                    new { role = "system", content = AiOcrSystemPrompt },
+                    new
+                    {
+                        role = "user",
+                        content = new object[]
+                        {
+                            new { type = "image_url", image_url = new { url = dataUrl } },
+                            new { type = "text", text = "Extract all visible text from this image verbatim." },
+                        },
+                    },
+                },
+            };
+
+            string json = JsonSerializer.Serialize(payload);
+            req.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        }
+
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            string cleanToken = apiKey.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                ? apiKey[7..].Trim()
+                : apiKey;
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cleanToken);
+            req.Headers.TryAddWithoutValidation("X-API-Key", cleanToken);
+        }
+
+        return req;
+    }
+
+    internal static Uri ResolveOpenAiCompletionsUri(Uri uri)
+    {
+        string path = uri.AbsolutePath.TrimEnd('/');
+        if (path.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
+            return uri;
+
+        var builder = new UriBuilder(uri);
+        builder.Path = path + "/chat/completions";
+        return builder.Uri;
+    }
+
+    /// <summary>
+    /// Extracts recognized OCR text from plain-text or common JSON OCR server schemas
+    /// (OpenAI <c>choices</c>, Mistral <c>pages</c>, Surya <c>text_lines</c>, Paddle/FastAPI <c>text</c>/<c>markdown</c>/<c>lines</c>/<c>results</c>).
+    /// </summary>
+    public static string ExtractTextFromCustomOcrResponse(string? body, string? mediaType = null)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return string.Empty;
+        string trimmed = body.Trim();
+
+        if (string.Equals(mediaType, "text/plain", StringComparison.OrdinalIgnoreCase) ||
+            (trimmed[0] != '{' && trimmed[0] != '['))
+        {
+            return CleanAiOcrText(trimmed);
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(trimmed);
+            string extracted = ExtractFromJsonElement(doc.RootElement);
+            return CleanAiOcrText(extracted);
+        }
+        catch
+        {
+            return CleanAiOcrText(trimmed);
+        }
+    }
+
+    private static string ExtractFromJsonElement(JsonElement el)
+    {
+        if (el.ValueKind == JsonValueKind.String)
+            return el.GetString() ?? string.Empty;
+
+        if (el.ValueKind == JsonValueKind.Array)
+        {
+            var items = new List<string>();
+            foreach (var item in el.EnumerateArray())
+            {
+                string part = ExtractFromJsonElement(item);
+                if (!string.IsNullOrWhiteSpace(part)) items.Add(part);
+            }
+            return string.Join("\n", items);
+        }
+
+        if (el.ValueKind != JsonValueKind.Object)
+            return string.Empty;
+
+        // 1. OpenAI chat completions: choices[0].message.content
+        if (el.TryGetProperty("choices", out JsonElement choices) &&
+            choices.ValueKind == JsonValueKind.Array &&
+            choices.GetArrayLength() > 0)
+        {
+            var first = choices[0];
+            if (first.ValueKind == JsonValueKind.Object &&
+                first.TryGetProperty("message", out JsonElement msg) &&
+                msg.ValueKind == JsonValueKind.Object &&
+                msg.TryGetProperty("content", out JsonElement content))
+            {
+                return ExtractFromJsonElement(content);
+            }
+        }
+
+        // 2. Mistral / document OCR: pages[*].markdown or pages[*].text
+        if (el.TryGetProperty("pages", out JsonElement pages) && pages.ValueKind == JsonValueKind.Array)
+        {
+            var pageTexts = new List<string>();
+            foreach (var page in pages.EnumerateArray())
+            {
+                if (page.ValueKind != JsonValueKind.Object) continue;
+                if (page.TryGetProperty("markdown", out var md) && md.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(md.GetString()))
+                    pageTexts.Add(md.GetString()!);
+                else if (page.TryGetProperty("text", out var tx) && tx.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(tx.GetString()))
+                    pageTexts.Add(tx.GetString()!);
+            }
+            if (pageTexts.Count > 0) return string.Join("\n\n", pageTexts);
+        }
+
+        // 3. Direct string fields: text, markdown, content, ocr_text, output, raw_text
+        foreach (string key in new[] { "text", "markdown", "content", "ocr_text", "output", "raw_text" })
+        {
+            if (el.TryGetProperty(key, out JsonElement prop) && prop.ValueKind == JsonValueKind.String)
+                return prop.GetString() ?? string.Empty;
+        }
+
+        // 4. Line arrays: text_lines (Surya), lines, results, blocks
+        foreach (string arrKey in new[] { "text_lines", "lines", "results", "blocks" })
+        {
+            if (el.TryGetProperty(arrKey, out JsonElement arr) && arr.ValueKind == JsonValueKind.Array)
+            {
+                string joined = ExtractFromJsonElement(arr);
+                if (!string.IsNullOrWhiteSpace(joined)) return joined;
+            }
+        }
+
+        // 5. Nested wrapper objects: result, data, response
+        foreach (string nestedKey in new[] { "result", "data", "response" })
+        {
+            if (el.TryGetProperty(nestedKey, out JsonElement nested))
+            {
+                string inner = ExtractFromJsonElement(nested);
+                if (!string.IsNullOrWhiteSpace(inner)) return inner;
+            }
+        }
+
+        return string.Empty;
     }
 
     private static List<byte[]> EncodePngBands(BitmapSource image, int maxBandHeight)

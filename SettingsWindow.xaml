@@ -1140,12 +1140,84 @@
                                 <ui:FontIcon Glyph="&#xE8D2;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,20,0" VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="{loc:Text 'Text extraction (OCR) engine'}" FontWeight="SemiBold" FontSize="15"/>
-                                    <TextBlock Text="{loc:Text 'Offline Windows OCR works instantly on device; AI Vision supports Thai, mixed scripts, and tables using your configured AI provider.'}" Opacity="0.6" FontSize="12.5" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{loc:Text 'Choose offline Windows OCR, your own Custom OCR API below, or AI Vision (Settings → AI).'}" Opacity="0.6" FontSize="12.5" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <ComboBox Grid.Column="2" x:Name="CaptureOcrLanguageBox" MinWidth="200" VerticalAlignment="Center"
+                                <ComboBox Grid.Column="2" x:Name="CaptureOcrLanguageBox" MinWidth="210" VerticalAlignment="Center"
                                           DisplayMemberPath="DisplayName" SelectedValuePath="Tag"
                                           SelectionChanged="OnCaptureOcrLanguageChanged"/>
                             </Grid>
+                        </Border>
+
+                        <!-- Dedicated Custom OCR API card (separate from Ask MicaStats) -->
+                        <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" BorderBrush="{DynamicResource SystemControlElevationBorderBrush}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,12" Padding="20,16">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:FontIcon Glyph="&#xE774;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,20,0" VerticalAlignment="Top"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                        <TextBlock Text="{loc:Text 'Custom OCR API'}" FontWeight="SemiBold" FontSize="15"/>
+                                        <TextBlock Text="{loc:Text 'Connect your own OCR server (Typhoon OCR, Surya, PaddleOCR, DeepSeek-OCR, vLLM, Ollama, or Mistral OCR) without changing Ask MicaStats.'}" Opacity="0.6" FontSize="12.5" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ComboBox Grid.Column="2" x:Name="CaptureOcrApiModeBox" MinWidth="240" VerticalAlignment="Center"
+                                              SelectionChanged="OnCaptureOcrApiModeChanged"
+                                              AutomationProperties.Name="{loc:Text 'Custom OCR API protocol'}">
+                                        <ComboBoxItem Tag="OpenAiVision" Content="{loc:Text 'OpenAI Vision (/chat/completions)'}"/>
+                                        <ComboBoxItem Tag="MultipartForm" Content="{loc:Text 'HTTP Multipart Upload (file)'}"/>
+                                        <ComboBoxItem Tag="JsonBase64" Content="{loc:Text 'HTTP JSON Base64 ({ image })'}"/>
+                                    </ComboBox>
+                                </Grid>
+
+                                <TextBlock Text="{loc:Text 'Endpoint URL'}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,4"/>
+                                <TextBox x:Name="CaptureOcrApiUrlBox"
+                                         ui:ControlHelper.PlaceholderText="http://localhost:8000/v1"
+                                         LostFocus="OnCaptureOcrApiFieldLostFocus"
+                                         Margin="0,0,0,10"
+                                         AutomationProperties.Name="{loc:Text 'Custom OCR API Endpoint URL'}"/>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                        <TextBlock Text="{loc:Text 'Model name (optional for custom REST)'}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="CaptureOcrApiModelBox"
+                                                 ui:ControlHelper.PlaceholderText="typhoon-ocr / qwen2.5-vl / mistral-ocr-latest"
+                                                 LostFocus="OnCaptureOcrApiFieldLostFocus"
+                                                 AutomationProperties.Name="{loc:Text 'Custom OCR API model'}"/>
+                                    </StackPanel>
+
+                                    <StackPanel x:Name="CaptureOcrFieldNamePanel" Grid.Column="1" Width="160" Visibility="Collapsed">
+                                        <TextBlock Text="{loc:Text 'Form field name'}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="CaptureOcrApiFieldBox"
+                                                 ui:ControlHelper.PlaceholderText="file"
+                                                 LostFocus="OnCaptureOcrApiFieldLostFocus"
+                                                 AutomationProperties.Name="{loc:Text 'Multipart form field name'}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="{loc:Text 'API key / Bearer token (optional, encrypted with Windows DPAPI)'}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,4"/>
+                                <WrapPanel VerticalAlignment="Center" Margin="0,0,0,10">
+                                    <PasswordBox x:Name="CaptureOcrApiKeyBox" Width="260" Margin="0,0,8,6"
+                                                 AutomationProperties.Name="{loc:Text 'Custom OCR API key'}"/>
+                                    <Button x:Name="SaveCaptureOcrKeyButton" Content="{loc:Text 'Save key'}" helpers:ButtonIcon.Glyph="&#xE74E;"
+                                            Click="OnSaveCaptureOcrKey" Padding="12,6" Margin="0,0,8,6"/>
+                                    <Button x:Name="RemoveCaptureOcrKeyButton" Content="{loc:Text 'Remove key'}" helpers:ButtonIcon.Glyph="&#xE74D;"
+                                            Click="OnRemoveCaptureOcrKey" Padding="12,6" Margin="0,0,10,6" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="CaptureOcrKeyStateText" VerticalAlignment="Center" Opacity="0.72" FontSize="12.5" Margin="0,0,0,6"/>
+                                </WrapPanel>
+
+                                <WrapPanel VerticalAlignment="Center">
+                                    <Button x:Name="TestCaptureOcrApiButton" Content="{loc:Text 'Test OCR API'}" helpers:ButtonIcon.Glyph="&#xE703;"
+                                            Click="OnTestCaptureOcrApi" Padding="14,7" Margin="0,0,12,4"/>
+                                    <TextBlock x:Name="CaptureOcrApiStatusText" VerticalAlignment="Center" FontSize="12.5" Opacity="0.82" TextWrapping="Wrap"/>
+                                </WrapPanel>
+                            </StackPanel>
                         </Border>
 
                         <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" BorderBrush="{DynamicResource SystemControlElevationBorderBrush}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,12" Padding="20,16">

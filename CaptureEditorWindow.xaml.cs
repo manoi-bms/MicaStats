@@ -561,24 +561,30 @@ namespace Kil0bitSystemMonitor
             UpdateOcrTextBadge();
 
             OcrLanguageSettingsButton.Visibility = Visibility.Collapsed;
+            OcrOpenCaptureSettingsButton.Visibility = Visibility.Collapsed;
             OcrOpenAiSettingsButton.Visibility = Visibility.Collapsed;
+
+            bool isCustomApi = string.Equals(result.LanguageTag, OcrLanguageOption.CustomApiTag, StringComparison.OrdinalIgnoreCase);
 
             if (!string.IsNullOrWhiteSpace(result.Warning))
             {
                 OcrNoticeText.Text = result.Warning;
                 OcrOpenAiSettingsButton.Visibility = result.UsedAiVision ? Visibility.Visible : Visibility.Collapsed;
-                OcrLanguageSettingsButton.Visibility = !result.UsedAiVision ? Visibility.Visible : Visibility.Collapsed;
+                OcrOpenCaptureSettingsButton.Visibility = isCustomApi ? Visibility.Visible : Visibility.Collapsed;
+                OcrLanguageSettingsButton.Visibility = (!result.UsedAiVision && !isCustomApi) ? Visibility.Visible : Visibility.Collapsed;
                 OcrNoticeBanner.Visibility = Visibility.Visible;
                 return;
             }
 
             // Helpful proactive tip when using Windows OCR on a machine without the Thai Windows OCR pack installed while UI language is Thai.
             if (!result.UsedAiVision &&
+                !isCustomApi &&
                 string.Equals(UiText.Language, "th", StringComparison.OrdinalIgnoreCase) &&
                 !ScreenOcrService.GetInstalledWindowsLanguageTags().Any(t => t.StartsWith("th", StringComparison.OrdinalIgnoreCase)))
             {
-                OcrNoticeText.Text = UiText.Tr("Windows Thai OCR pack is not installed. Add Thai in Windows Language Settings, or choose AI Vision above for Thai text.");
+                OcrNoticeText.Text = UiText.Tr("Windows Thai OCR pack is not installed. Add Thai in Windows Language Settings, or choose Custom OCR API / AI Vision above.");
                 OcrLanguageSettingsButton.Visibility = Visibility.Visible;
+                OcrOpenCaptureSettingsButton.Visibility = Visibility.Visible;
                 OcrNoticeBanner.Visibility = Visibility.Visible;
                 return;
             }
@@ -695,6 +701,8 @@ namespace Kil0bitSystemMonitor
         }
 
         private void OnOpenAiSettings(object sender, RoutedEventArgs e) => App.ShowSettingsSection("AI");
+
+        private void OnOpenCaptureSettings(object sender, RoutedEventArgs e) => App.ShowSettingsSection("Capture");
 
         // ----- Keyboard ----------------------------------------------------------------------
 

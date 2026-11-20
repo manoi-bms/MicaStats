@@ -414,6 +414,12 @@
                                         Click="OnOpenWindowsLanguageSettings"
                                         Margin="0,0,6,0"
                                         Visibility="Collapsed" />
+                                <Button x:Name="OcrOpenCaptureSettingsButton"
+                                        Style="{StaticResource ActionButton}"
+                                        Content="{loc:Text 'Capture OCR Settings…'}"
+                                        Click="OnOpenCaptureSettings"
+                                        Margin="0,0,6,0"
+                                        Visibility="Collapsed" />
                                 <Button x:Name="OcrOpenAiSettingsButton"
                                         Style="{StaticResource ActionButton}"
                                         Content="{loc:Text 'AI Settings…'}"

@@ -46,5 +46,8 @@ namespace Kil0bitSystemMonitor.Services.Ai
 
         /// <summary>MicaPad's reranker key.</summary>
         public const string PadRerankKey = "pad-rerank-key";
+
+        /// <summary>Optional API key / bearer token for the dedicated Custom OCR API in Settings → Capture.</summary>
+        public const string CaptureOcrKey = "capture-ocr-key";
     }
 }

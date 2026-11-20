@@ -237,6 +237,10 @@ namespace Kil0bitSystemMonitor.Models
         private string _captureRedactStyle = "Pixelate";
         private bool _captureHotkeysEnabled = true;
         private string _captureOcrLanguage = "";
+        private string _captureOcrApiMode = "OpenAiVision";
+        private string _captureOcrApiUrl = "";
+        private string _captureOcrApiModel = "";
+        private string _captureOcrApiFieldName = "file";
 
         // Updates
         private bool _autoCheckUpdates = true;
@@ -531,6 +535,10 @@ namespace Kil0bitSystemMonitor.Models
         public string CaptureHotkeyScrolling { get => _captureHotkeyScrolling; set { Set(ref _captureHotkeyScrolling, value); } }
         public string CaptureHotkeyOcr { get => _captureHotkeyOcr; set { Set(ref _captureHotkeyOcr, value); } }
         public string CaptureOcrLanguage { get => _captureOcrLanguage; set { Set(ref _captureOcrLanguage, value ?? string.Empty); } }
+        public string CaptureOcrApiMode { get => _captureOcrApiMode; set { Set(ref _captureOcrApiMode, string.IsNullOrWhiteSpace(value) ? "OpenAiVision" : value.Trim()); } }
+        public string CaptureOcrApiUrl { get => _captureOcrApiUrl; set { Set(ref _captureOcrApiUrl, value?.Trim() ?? string.Empty); } }
+        public string CaptureOcrApiModel { get => _captureOcrApiModel; set { Set(ref _captureOcrApiModel, value?.Trim() ?? string.Empty); } }
+        public string CaptureOcrApiFieldName { get => _captureOcrApiFieldName; set { Set(ref _captureOcrApiFieldName, string.IsNullOrWhiteSpace(value) ? "file" : value.Trim()); } }
 
         // Per-section label colors (null/empty = inherit global LabelColorHex)
         public string? NetLabelColorHex { get => _netLabelColorHex; set { Set(ref _netLabelColorHex, value); } }

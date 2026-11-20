@@ -573,6 +573,18 @@ namespace Kil0bitSystemMonitor
                 string preferredOcr = cfg.CaptureOcrLanguage ?? string.Empty;
                 CaptureOcrLanguageBox.SelectedItem = ocrOptions.FirstOrDefault(o =>
                     string.Equals(o.Tag, preferredOcr, StringComparison.OrdinalIgnoreCase)) ?? ocrOptions[0];
+
+                CaptureOcrApiModeBox.SelectedIndex = cfg.CaptureOcrApiMode switch
+                {
+                    Kil0bitSystemMonitor.Services.Capture.CustomOcrApiModes.MultipartForm => 1,
+                    Kil0bitSystemMonitor.Services.Capture.CustomOcrApiModes.JsonBase64 => 2,
+                    _ => 0,
+                };
+                CaptureOcrApiUrlBox.Text = cfg.CaptureOcrApiUrl ?? string.Empty;
+                CaptureOcrApiModelBox.Text = cfg.CaptureOcrApiModel ?? string.Empty;
+                CaptureOcrApiFieldBox.Text = string.IsNullOrWhiteSpace(cfg.CaptureOcrApiFieldName) ? "file" : cfg.CaptureOcrApiFieldName;
+                UpdateCaptureOcrApiModeHints(cfg.CaptureOcrApiMode);
+                RefreshCaptureOcrKeyState();
             }
             catch (Exception ex)
             {
@@ -932,6 +944,119 @@ namespace Kil0bitSystemMonitor
             {
                 _config.Config.CaptureOcrLanguage = opt.Tag;
                 _config.SaveConfig();
+            }
+        }
+
+        private void UpdateCaptureOcrApiModeHints(string? mode)
+        {
+            bool isMultipart = string.Equals(mode, Kil0bitSystemMonitor.Services.Capture.CustomOcrApiModes.MultipartForm, StringComparison.OrdinalIgnoreCase);
+            bool isJson = string.Equals(mode, Kil0bitSystemMonitor.Services.Capture.CustomOcrApiModes.JsonBase64, StringComparison.OrdinalIgnoreCase);
+            CaptureOcrFieldNamePanel.Visibility = isMultipart ? Visibility.Visible : Visibility.Collapsed;
+            ModernWpf.Controls.Primitives.ControlHelper.SetPlaceholderText(
+                CaptureOcrApiUrlBox,
+                isMultipart ? "http://localhost:8000/ocr"
+                : isJson ? "https://api.mistral.ai/v1/ocr"
+                : "http://localhost:8000/v1");
+        }
+
+        private void RefreshCaptureOcrKeyState()
+        {
+            var store = new Kil0bitSystemMonitor.Services.Ai.SecretStore(Kil0bitSystemMonitor.Services.Ai.SecretStore.DefaultPath);
+            bool saved = store.Has(Kil0bitSystemMonitor.Services.Ai.SecretNames.CaptureOcrKey);
+            CaptureOcrKeyStateText.Text = saved
+                ? UiText.Tr("API key saved")
+                : UiText.Tr("No key saved (optional for local servers)");
+            RemoveCaptureOcrKeyButton.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void OnCaptureOcrApiModeChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loadingCapture) return;
+            string mode = (CaptureOcrApiModeBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag as string
+                ?? Kil0bitSystemMonitor.Services.Capture.CustomOcrApiModes.OpenAiVision;
+            _config.Config.CaptureOcrApiMode = mode;
+            UpdateCaptureOcrApiModeHints(mode);
+            _config.SaveConfig();
+        }
+
+        private void CommitCaptureOcrApiFields()
+        {
+            var cfg = _config.Config;
+            string prevUrl = cfg.CaptureOcrApiUrl;
+            string nextUrl = CaptureOcrApiUrlBox.Text?.Trim() ?? string.Empty;
+            cfg.CaptureOcrApiUrl = nextUrl;
+            cfg.CaptureOcrApiModel = CaptureOcrApiModelBox.Text?.Trim() ?? string.Empty;
+            cfg.CaptureOcrApiFieldName = string.IsNullOrWhiteSpace(CaptureOcrApiFieldBox.Text)
+                ? "file"
+                : CaptureOcrApiFieldBox.Text.Trim();
+
+            // Automatically switch the default OCR engine to Custom OCR API when the user first enters a Custom OCR API URL.
+            if (string.IsNullOrWhiteSpace(prevUrl) && !string.IsNullOrWhiteSpace(nextUrl) &&
+                string.IsNullOrWhiteSpace(cfg.CaptureOcrLanguage))
+            {
+                cfg.CaptureOcrLanguage = Kil0bitSystemMonitor.Services.Capture.OcrLanguageOption.CustomApiTag;
+                if (CaptureOcrLanguageBox.ItemsSource is System.Collections.Generic.IEnumerable<Kil0bitSystemMonitor.Services.Capture.OcrLanguageOption> opts)
+                {
+                    _loadingCapture = true;
+                    try
+                    {
+                        CaptureOcrLanguageBox.SelectedItem = opts.FirstOrDefault(o =>
+                            string.Equals(o.Tag, Kil0bitSystemMonitor.Services.Capture.OcrLanguageOption.CustomApiTag, StringComparison.OrdinalIgnoreCase));
+                    }
+                    finally { _loadingCapture = false; }
+                }
+            }
+
+            _config.SaveConfig();
+        }
+
+        private void OnCaptureOcrApiFieldLostFocus(object sender, RoutedEventArgs e)
+        {
+            if (_loadingCapture) return;
+            CommitCaptureOcrApiFields();
+        }
+
+        private void OnSaveCaptureOcrKey(object sender, RoutedEventArgs e)
+        {
+            string typed = CaptureOcrApiKeyBox.Password?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(typed)) return;
+            var store = new Kil0bitSystemMonitor.Services.Ai.SecretStore(Kil0bitSystemMonitor.Services.Ai.SecretStore.DefaultPath);
+            store.Set(Kil0bitSystemMonitor.Services.Ai.SecretNames.CaptureOcrKey, typed);
+            CaptureOcrApiKeyBox.Password = string.Empty;
+            RefreshCaptureOcrKeyState();
+        }
+
+        private void OnRemoveCaptureOcrKey(object sender, RoutedEventArgs e)
+        {
+            var store = new Kil0bitSystemMonitor.Services.Ai.SecretStore(Kil0bitSystemMonitor.Services.Ai.SecretStore.DefaultPath);
+            store.Remove(Kil0bitSystemMonitor.Services.Ai.SecretNames.CaptureOcrKey);
+            CaptureOcrApiKeyBox.Password = string.Empty;
+            RefreshCaptureOcrKeyState();
+        }
+
+        private async void OnTestCaptureOcrApi(object sender, RoutedEventArgs e)
+        {
+            CommitCaptureOcrApiFields();
+            if (!string.IsNullOrWhiteSpace(CaptureOcrApiKeyBox.Password))
+                OnSaveCaptureOcrKey(sender, e);
+
+            TestCaptureOcrApiButton.IsEnabled = false;
+            CaptureOcrApiStatusText.Text = UiText.Tr("Testing Custom OCR API…");
+            try
+            {
+                var (ok, message) = await Kil0bitSystemMonitor.Services.Capture.ScreenOcrService.TestCustomApiAsync(_config.Config);
+                CaptureOcrApiStatusText.Text = message;
+                CaptureOcrApiStatusText.Foreground = ok
+                    ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x3F, 0xD2, 0xE4))
+                    : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0x8A, 0x80));
+            }
+            catch (Exception ex)
+            {
+                CaptureOcrApiStatusText.Text = ex.Message;
+            }
+            finally
+            {
+                TestCaptureOcrApiButton.IsEnabled = true;
             }
         }
 

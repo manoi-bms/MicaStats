@@ -170,6 +170,92 @@ public sealed class CaptureOcrTests
         }
     }
 
+    [Fact]
+    public async Task custom_ocr_api_supports_openai_vision_multipart_and_json_base64_protocols()
+    {
+        string tempSecretsFile = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MicaCustomOcrKey-" + Guid.NewGuid().ToString("N") + ".bin");
+        try
+        {
+            var secrets = new SecretStore(tempSecretsFile);
+            secrets.Set(SecretNames.CaptureOcrKey, "secret-ocr-token-99");
+            BitmapSource capture = RenderTextBitmap(320, 90, ("Custom OCR", 18f, 18f, 18f));
+
+            // 1. OpenAiVision mode (separate from Ask MicaStats): appends /chat/completions and sends Bearer + X-API-Key.
+            Uri? openAiCalledUri = null;
+            string? openAiAuth = null;
+            var openAiHandler = new FakeJsonHandler(req =>
+            {
+                openAiCalledUri = req.RequestUri;
+                openAiAuth = req.Headers.Authorization?.ToString();
+                const string body = """{"choices":[{"message":{"content":"Typhoon OCR ภาษาไทย 100%"}}]}""";
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(body, Encoding.UTF8, "application/json"),
+                });
+            });
+
+            var openAiCfg = new AppConfig
+            {
+                CaptureOcrApiMode = CustomOcrApiModes.OpenAiVision,
+                CaptureOcrApiUrl = "http://localhost:8080/v1",
+                CaptureOcrApiModel = "typhoon-ocr-7b",
+            };
+            var res1 = await ScreenOcrService.RecognizeAsync(capture, OcrLanguageOption.CustomApiTag, openAiCfg, secrets, openAiHandler);
+            Assert.Equal("http://localhost:8080/v1/chat/completions", openAiCalledUri?.ToString());
+            Assert.Equal("Bearer secret-ocr-token-99", openAiAuth);
+            Assert.Equal("Typhoon OCR ภาษาไทย 100%", res1.Text);
+
+            // 2. MultipartForm mode (e.g. Surya / FastAPI UploadFile): sends multipart/form-data with custom field name.
+            string? multipartContentType = null;
+            string? multipartRawBody = null;
+            var multipartHandler = new FakeJsonHandler(async req =>
+            {
+                multipartContentType = req.Content?.Headers.ContentType?.MediaType;
+                multipartRawBody = await req.Content!.ReadAsStringAsync().ConfigureAwait(false);
+                const string suryaReply = """{"text_lines":[{"text":"Line 1 Surya"},{"text":"บรรทัดที่ 2"}]}""";
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(suryaReply, Encoding.UTF8, "application/json"),
+                };
+            });
+
+            var multipartCfg = new AppConfig
+            {
+                CaptureOcrApiMode = CustomOcrApiModes.MultipartForm,
+                CaptureOcrApiUrl = "http://localhost:9000/ocr",
+                CaptureOcrApiFieldName = "image_file",
+            };
+            var res2 = await ScreenOcrService.RecognizeAsync(capture, OcrLanguageOption.CustomApiTag, multipartCfg, secrets, multipartHandler);
+            Assert.Equal("multipart/form-data", multipartContentType);
+            Assert.Contains("image_file", multipartRawBody, StringComparison.Ordinal);
+            Assert.Equal("Line 1 Surya\nบรรทัดที่ 2", res2.Text);
+
+            // 3. JsonBase64 mode + TestCustomApiAsync end-to-end (e.g. Mistral /v1/ocr pages[].markdown).
+            var jsonHandler = new FakeJsonHandler(_ =>
+            {
+                const string mistralReply = """{"pages":[{"markdown":"MicaStats OCR 2026"}]}""";
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(mistralReply, Encoding.UTF8, "application/json"),
+                });
+            });
+
+            var jsonCfg = new AppConfig
+            {
+                CaptureOcrApiMode = CustomOcrApiModes.JsonBase64,
+                CaptureOcrApiUrl = "https://api.mistral.ai/v1/ocr",
+                CaptureOcrApiModel = "mistral-ocr-latest",
+            };
+            var (ok, testMsg) = await ScreenOcrService.TestCustomApiAsync(jsonCfg, secrets, jsonHandler);
+            Assert.True(ok);
+            Assert.Contains("MicaStats OCR 2026", testMsg, StringComparison.Ordinal);
+        }
+        finally
+        {
+            try { System.IO.File.Delete(tempSecretsFile); } catch { }
+        }
+    }
+
     private sealed class FakeJsonHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

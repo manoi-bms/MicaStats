@@ -84,6 +84,7 @@ namespace Kil0bitSystemMonitor.Services.Ai
         /// after the switch was turned off is refused by the tools themselves.
         /// </summary>
         private readonly bool _offerNotes;
+        private readonly bool _offerBackups;
 
         /// <summary>Where every request of this assistant goes (<see cref="AiAssistantOptions.Destination"/>).</summary>
         private readonly string _destination;
@@ -110,6 +111,7 @@ namespace Kil0bitSystemMonitor.Services.Ai
             _isClaude = isClaude;
             _readOnlyTools = AiToolFunctions.ReadOnly(tools);
             _offerNotes = NotesAllowed();
+            _offerBackups = BackupsAllowed();
             _destination = options.Destination ?? "";
             _toolClient = new ChatClientBuilder(new FinalAnswerChatClient(
                 client,
@@ -366,6 +368,18 @@ namespace Kil0bitSystemMonitor.Services.Ai
             }
         }
 
+        private bool BackupsAllowed()
+        {
+            try
+            {
+                return _tools.Backups?.ForAsk() == true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         /// <summary>
         /// True when what this conversation read from the notes may not go out with a request of
         /// this assistant: (a) Ask MicaStats may not read notes now, or (b) the notes were read to
@@ -419,10 +433,11 @@ namespace Kil0bitSystemMonitor.Services.Ai
         /// </summary>
         private ChatOptions ToolOptions(Turn turn, AiConversation conversation)
         {
-            var tools = new List<AITool>(_readOnlyTools.Count + 3);
+            var tools = new List<AITool>(_readOnlyTools.Count + 5);
             tools.AddRange(_readOnlyTools);
             if (_offerNotes) tools.AddRange(AiToolFunctions.Notes(
                 _tools, () => conversation.MarkNotesRead(_destination), _options.Budget));
+            if (_offerBackups) tools.AddRange(AiToolFunctions.Backups(_tools));
             tools.Add(AiToolFunctions.SuggestAction(action => Suggested(turn, conversation, action)));
             return new ChatOptions { Tools = tools, MaxOutputTokens = OutputTokens };
         }

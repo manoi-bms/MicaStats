@@ -753,6 +753,46 @@ public sealed class BackupRepository : IDisposable
         return (verified, corrupted);
     }
 
+    /// <summary>
+    /// Rolling anti-bit-rot scrubber: deterministically orders packfiles and verifies AES-256-GCM tags
+    /// on every chunk in the next <paramref name="maxPacks"/> packfiles starting at <paramref name="packCursor"/>.
+    /// </summary>
+    public (int VerifiedChunks, int CorruptedChunks, int NextPackCursor) VerifyRollingPacks(int maxPacks = 2, int packCursor = 0)
+    {
+        var byPack = _index.Values
+            .GroupBy(e => e.PackId, StringComparer.Ordinal)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .ToList();
+
+        if (byPack.Count == 0)
+            return (0, 0, 0);
+
+        int countToCheck = Math.Clamp(maxPacks, 1, byPack.Count);
+        int start = ((packCursor % byPack.Count) + byPack.Count) % byPack.Count;
+        int verified = 0;
+        int corrupted = 0;
+
+        for (int i = 0; i < countToCheck; i++)
+        {
+            var packGroup = byPack[(start + i) % byPack.Count];
+            foreach (var entry in packGroup.OrderBy(e => e.Offset))
+            {
+                try
+                {
+                    _ = ReadVerifiedChunk(entry.ChunkId);
+                    verified++;
+                }
+                catch (Exception ex) when (ex is CryptographicException or IOException or InvalidDataException)
+                {
+                    corrupted++;
+                }
+            }
+        }
+
+        int nextCursor = (start + countToCheck) % byPack.Count;
+        return (verified, corrupted, nextCursor);
+    }
+
     public (int PrunedSnapshots, long ReclaimedBytes) ApplyRetentionAndCompact(
         DateTime nowUtc,
         BackupRetentionOptions? options = null)

@@ -262,7 +262,12 @@ namespace Kil0bitSystemMonitor.ViewModels
             {
                 BackupPercent = 100.0;
                 var latest = svc.RecentRuns.FirstOrDefault(r => r.SnapshotId != null);
-                if (latest != null)
+                if (svc.IsBackupOverdue())
+                {
+                    BackupHeaderText = Services.Localization.UiText.Tr("Overdue");
+                    BackupDetailText = Services.Localization.UiText.Tr("Backup is overdue — check your vault drive or run Back up now.");
+                }
+                else if (latest != null)
                 {
                     BackupHeaderText = latest.FinishedUtc.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
                     BackupDetailText = Services.Localization.UiText.Format(

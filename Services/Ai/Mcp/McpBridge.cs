@@ -84,7 +84,8 @@ public static class McpBridge
         McpToolSet.CreateOptions(
             CreateForwarder(pipeName, () => ReadMcpMode(configPath), offline, callTimeout),
             McpToolSet.CurrentVersion,
-            () => ReadNotesInMcp(configPath));
+            () => ReadNotesInMcp(configPath),
+            () => ReadBackupInMcp(configPath));
 
     /// <summary>
     /// <c>AiMcpMode</c> from config.json: <see cref="AiMcpModes.Stdio"/> or
@@ -109,6 +110,10 @@ public static class McpBridge
     /// </summary>
     public static bool ReadNotesInMcp(string configPath) =>
         ReadSetting(configPath, nameof(Kil0bitSystemMonitor.Models.AppConfig.AiNotesInMcp), false,
+            value => value.ValueKind == JsonValueKind.True);
+
+    public static bool ReadBackupInMcp(string configPath) =>
+        ReadSetting(configPath, nameof(Kil0bitSystemMonitor.Models.AppConfig.AiBackupInMcp), false,
             value => value.ValueKind == JsonValueKind.True);
 
     /// <summary>

@@ -80,6 +80,21 @@ namespace Kil0bitSystemMonitor.Services.Ai
             };
         }
 
+        /// <summary>The two read-only Time Machine backup tools for Ask MicaStats, in <see cref="ToolNames.Backups"/> order.</summary>
+        public static IReadOnlyList<AIFunction> Backups(MicaTools tools)
+        {
+            var t = new BackupTarget(tools);
+            return new[]
+            {
+                AIFunctionFactory.Create(t.GetBackupStatus, Options(ToolNames.GetBackupStatus,
+                    "Read Time Machine backup status: vault readiness, schedule, overdue flag, snapshot count, protected bytes, " +
+                    "offsite S3 sync state, and recent backup runs with deduplication space saved.")),
+                AIFunctionFactory.Create(t.SearchBackupHistory, Options(ToolNames.SearchBackupHistory,
+                    "Search across Time Machine backup snapshots by filename or relative path substring to see when a file " +
+                    "was added, modified, or deleted later, and which snapshot holds it.")),
+            };
+        }
+
         /// <summary>
         /// The in-app <c>suggest_action</c> tool. It validates the arguments and hands the
         /// suggestion to <paramref name="record"/>, which returns null when it was kept or a
@@ -241,6 +256,23 @@ namespace Kil0bitSystemMonitor.Services.Ai
                 if (result is not JsonObject answer || !answer.ContainsKey("error")) _read?.Invoke();
                 return ToElement(result);
             }
+        }
+
+        private sealed class BackupTarget
+        {
+            private readonly MicaTools _tools;
+
+            public BackupTarget(MicaTools tools) => _tools = tools;
+
+            public async Task<JsonElement> GetBackupStatus(CancellationToken cancellationToken = default) =>
+                ToElement(await _tools.GetBackupStatusForAskAsync(cancellationToken).ConfigureAwait(false));
+
+            public async Task<JsonElement> SearchBackupHistory(
+                [Description("Filename or relative path substring to search across snapshots, e.g. roadmap.md or budget.")] string query,
+                [Description("Most matching snapshot entries to return, 1-30.")] int limit = 15,
+                CancellationToken cancellationToken = default) =>
+                ToElement(await _tools.SearchBackupHistoryForAskAsync(
+                    new JsonObject { ["query"] = query, ["limit"] = limit }, cancellationToken).ConfigureAwait(false));
         }
 
         /// <summary>The suggest_action body, bound to one question's recorder.</summary>

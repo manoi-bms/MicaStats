@@ -28,5 +28,11 @@ namespace Kil0bitSystemMonitor.Services.Ai.Tools
 
         /// <summary>The two MicaPad note tools; offered only while their switch is on.</summary>
         public static IReadOnlyList<string> Notes { get; } = new[] { SearchNotes, GetNote };
+
+        /// <summary>The two read-only Time Machine backup tools, each behind its own off-by-default switch.</summary>
+        public const string GetBackupStatus = "get_backup_status", SearchBackupHistory = "search_backup_history";
+
+        /// <summary>The two Time Machine backup tools; offered only while their switch is on.</summary>
+        public static IReadOnlyList<string> Backups { get; } = new[] { GetBackupStatus, SearchBackupHistory };
     }
 }

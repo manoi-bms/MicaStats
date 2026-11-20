@@ -243,6 +243,80 @@
             </StackPanel>
         </Border>
 
+        <!-- Card 3B: Offsite S3 / Cloud Mirror (3-2-1 Zero-Knowledge Replication) -->
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="21" Background="#263FD2E4" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <ui:FontIcon Glyph="&#xE753;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                        <TextBlock Text="{loc:Text 'Offsite S3 / Cloud mirror (3-2-1 backup)'}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{loc:Text 'Mirrors already-encrypted packfiles and snapshots to Cloudflare R2, Backblaze B2, AWS S3, or MinIO. Plaintext and local keys never leave this PC.'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <ui:ToggleSwitch x:Name="OffsiteEnabledToggle" Grid.Column="2" Toggled="OnOffsiteToggled"
+                                     AutomationProperties.Name="{loc:Text 'Offsite S3 / Cloud mirror (3-2-1 backup)'}"/>
+                </Grid>
+
+                <TextBlock Text="{loc:Text 'S3 Endpoint URL'}" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,0,4"/>
+                <TextBox x:Name="S3EndpointUrlBox"
+                         ui:ControlHelper.PlaceholderText="https://&lt;account&gt;.r2.cloudflarestorage.com"
+                         LostFocus="OnS3FieldCommitted"
+                         Margin="0,0,0,10"
+                         AutomationProperties.Name="{loc:Text 'S3 Endpoint URL'}"/>
+
+                <UniformGrid Columns="3" Margin="0,0,0,10">
+                    <StackPanel Margin="0,0,8,0">
+                        <TextBlock Text="{loc:Text 'Bucket name'}" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,0,4"/>
+                        <TextBox x:Name="S3BucketBox" ui:ControlHelper.PlaceholderText="micastats-backups"
+                                 LostFocus="OnS3FieldCommitted"
+                                 AutomationProperties.Name="{loc:Text 'Bucket name'}"/>
+                    </StackPanel>
+                    <StackPanel Margin="4,0,4,0">
+                        <TextBlock Text="{loc:Text 'Region'}" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,0,4"/>
+                        <TextBox x:Name="S3RegionBox" ui:ControlHelper.PlaceholderText="auto"
+                                 LostFocus="OnS3FieldCommitted"
+                                 AutomationProperties.Name="{loc:Text 'Region'}"/>
+                    </StackPanel>
+                    <StackPanel Margin="8,0,0,0">
+                        <TextBlock Text="{loc:Text 'Object prefix'}" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,0,4"/>
+                        <TextBox x:Name="S3PrefixBox" ui:ControlHelper.PlaceholderText="micavault"
+                                 LostFocus="OnS3FieldCommitted"
+                                 AutomationProperties.Name="{loc:Text 'Object prefix'}"/>
+                    </StackPanel>
+                </UniformGrid>
+
+                <TextBlock Text="{loc:Text 'Access Key ID'}" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,0,4"/>
+                <TextBox x:Name="S3AccessKeyBox"
+                         LostFocus="OnS3FieldCommitted"
+                         Margin="0,0,0,10"
+                         AutomationProperties.Name="{loc:Text 'Access Key ID'}"/>
+
+                <TextBlock Text="{loc:Text 'Secret Access Key (encrypted with Windows DPAPI)'}" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,0,4"/>
+                <WrapPanel VerticalAlignment="Center" Margin="0,0,0,10">
+                    <PasswordBox x:Name="S3SecretKeyBox" Width="260" Margin="0,0,8,6"
+                                 AutomationProperties.Name="{loc:Text 'Secret Access Key'}"/>
+                    <Button x:Name="SaveS3SecretButton" Content="{loc:Text 'Save secret'}" helpers:ButtonIcon.Glyph="&#xE74E;"
+                            Click="OnSaveS3Secret" Padding="12,6" Margin="0,0,8,6"/>
+                    <Button x:Name="RemoveS3SecretButton" Content="{loc:Text 'Remove secret'}" helpers:ButtonIcon.Glyph="&#xE74D;"
+                            Click="OnRemoveS3Secret" Padding="12,6" Margin="0,0,10,6" Visibility="Collapsed"/>
+                    <TextBlock x:Name="S3SecretStateText" Style="{StaticResource HintStyle}" VerticalAlignment="Center" Margin="0,0,0,6"/>
+                </WrapPanel>
+
+                <WrapPanel VerticalAlignment="Center">
+                    <Button x:Name="TestS3Button" Content="{loc:Text 'Test S3 connection'}" helpers:ButtonIcon.Glyph="&#xE703;"
+                            Click="OnTestS3Connection" Padding="12,6" Margin="0,0,8,6"/>
+                    <Button x:Name="SyncS3NowButton" Content="{loc:Text 'Sync to cloud now'}" helpers:ButtonIcon.Glyph="&#xE898;"
+                            Click="OnSyncS3Now" Padding="12,6" Margin="0,0,8,6"/>
+                    <Button x:Name="PullS3VaultButton" Content="{loc:Text 'Pull vault from cloud…'}" helpers:ButtonIcon.Glyph="&#xE896;"
+                            Click="OnPullVaultFromS3" Padding="12,6" Margin="0,0,12,6"/>
+                    <TextBlock x:Name="S3SyncStatusText" Style="{StaticResource HintStyle}" VerticalAlignment="Center" Margin="0,0,0,6"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
         <!-- Card 4: Protected Folders & Smart Pause / Exclusions -->
         <Border Style="{StaticResource CardStyle}">
             <StackPanel>
@@ -302,6 +376,18 @@
                     <CheckBox x:Name="PauseBatteryCheck" Content="{loc:Text 'Pause below 25% battery'}"
                               Checked="OnScopeChanged" Unchecked="OnScopeChanged" Margin="0,0,0,4"/>
                 </WrapPanel>
+
+                <Border Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                        BorderBrush="{DynamicResource SystemControlElevationBorderBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Text 'Read-only AI &amp; MCP inspection (off by default)'}" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,0,4"/>
+                        <CheckBox x:Name="AiBackupInAskCheck" Content="{loc:Text 'Allow Ask MicaStats to check backup status and search file history'}"
+                                  Checked="OnScopeChanged" Unchecked="OnScopeChanged" Margin="0,2,0,4"/>
+                        <CheckBox x:Name="AiBackupInMcpCheck" Content="{loc:Text 'Allow MCP clients (Claude Desktop / Claude Code) to check backup status and search file history'}"
+                                  Checked="OnScopeChanged" Unchecked="OnScopeChanged" Margin="0,0,0,2"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Border>
 

@@ -81,6 +81,8 @@ Protect **MicaStats & MicaPad** (notes, task dates, encrypted vault, meeting tra
    - Retains **hourly snapshots for 24 hours**, **daily for 30 days**, and **weekly for older history**, plus any **pinned milestone** snapshots.
 3. **Informative 5-Stage Progress Tracking:** While a backup runs, **Settings → Time Machine** (and the compact **TIME MACHINE** card in the Stats Panel) shows the active stage (*1. Prepare → 2. Scan changes → 3. Back up → 4. Commit → 5. Thin history*), actual changed bytes, deduplication space savings, a live 60-second **Scan vs. Vault Write** graph, and explicit pause reasons (fullscreen games, active meetings, `< 25%` battery, or an unplugged drive).
 4. **Browse & Restore:** Open **Browse Time Machine…** (or right-click the overlay → **Time Machine…**) to step across snapshots on the timeline, filter to **Changed versions only**, search across all dates to find deleted files, inspect an inline diff against the current file on disk, and choose **Restore Copy** (safe non-destructive copy beside the original), **Restore to Folder…**, or **Replace Current…**.
+5. **Offsite S3 / Cloud Mirror (3-2-1 Backup):** Optionally configure **Offsite S3 / Cloud mirror** (Cloudflare R2, Backblaze B2, AWS S3, or MinIO) in **Settings → Time Machine** to mirror already-encrypted packfiles and snapshots offsite after each backup—and use **Pull vault from cloud…** + your recovery passphrase to restore your entire vault onto a brand-new PC.
+6. **Read-Only AI & MCP Lookup:** Turn on the opt-in switches under **Protected folders & rules** to let **Ask MicaStats** or **MCP clients** (`get_backup_status`, `search_backup_history`) check backup health and find when a file was modified or deleted.
 
 ### ไทม์แมชชีน (สำรองข้อมูลย้อนเวลา)
 

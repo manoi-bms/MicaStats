@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Kil0bitSystemMonitor.Models;
+using Kil0bitSystemMonitor.Services.Ai;
 
 using Timer = System.Threading.Timer;
 
@@ -69,12 +71,25 @@ public sealed class BackupService : IDisposable
     private List<BackupRunRecord> _recentRuns = new();
     private Timer? _scheduleTimer;
     private int _throughputTick;
+    private int _scrubPackCursor;
+    private int _lastScrubCorruptedChunks;
+    private BackupOffsiteSyncResult? _lastOffsiteSync;
+    private volatile bool _isOffsiteSyncing;
+    private string _offsiteStatusText = string.Empty;
     private bool _disposed;
 
     public Series SourceThroughputMbSeries { get; } = new(60, peakFloor: 1f);
     public Series VaultWriteThroughputMbSeries { get; } = new(60, peakFloor: 1f);
 
     public int ThroughputTick => Volatile.Read(ref _throughputTick);
+
+    public int LastScrubCorruptedChunks => Volatile.Read(ref _lastScrubCorruptedChunks);
+
+    public BackupOffsiteSyncResult? LastOffsiteSync => _lastOffsiteSync;
+
+    public bool IsOffsiteSyncing => _isOffsiteSyncing;
+
+    public string OffsiteStatusText => _offsiteStatusText;
 
     public event Action? Changed;
 
@@ -324,6 +339,28 @@ public sealed class BackupService : IDisposable
                     ct: linked.Token)).ConfigureAwait(false);
 
             AppendRunRecord(record);
+
+            // Rolling anti-bit-rot scrub: verify 1 packfile per successful run at BelowNormal priority.
+            if (record.SnapshotId != null)
+            {
+                await RunOnBelowNormalThreadAsync(() =>
+                {
+                    var (_, corrupted, nextCursor) = repo.VerifyRollingPacks(maxPacks: 1, _scrubPackCursor);
+                    _scrubPackCursor = nextCursor;
+                    Interlocked.Exchange(ref _lastScrubCorruptedChunks, corrupted);
+                    if (corrupted > 0)
+                        DiagnosticsLog.Warn("backup", $"Rolling pack scrub detected {corrupted} corrupted chunk(s) in '{repo.VaultPath}'.");
+                    return Task.FromResult(0);
+                }).ConfigureAwait(false);
+
+                if (_config.BackupOffsiteEnabled &&
+                    !string.IsNullOrWhiteSpace(_config.BackupS3EndpointUrl) &&
+                    !string.IsNullOrWhiteSpace(_config.BackupS3Bucket))
+                {
+                    _ = await SyncVaultToS3Async(ct: linked.Token).ConfigureAwait(false);
+                }
+            }
+
             RaiseChanged();
             return record;
         }
@@ -447,6 +484,168 @@ public sealed class BackupService : IDisposable
     }
 
     private void RaiseChanged() => Changed?.Invoke();
+
+    /// <summary>
+    /// True when automatic backups are enabled and the latest completed snapshot is older than
+    /// <c>max(24 hours, 3 × BackupIntervalMinutes)</c>.
+    /// </summary>
+    public bool IsBackupOverdue(DateTime? utcNow = null)
+    {
+        if (!_config.BackupEnabled || GetVaultState() != BackupVaultState.Ready)
+            return false;
+
+        DateTime? last = RecentRuns.FirstOrDefault(r => r.SnapshotId != null)?.FinishedUtc
+            ?? ListSnapshots().FirstOrDefault()?.CreatedUtc;
+        if (last == null)
+            return false;
+
+        TimeSpan threshold = TimeSpan.FromMinutes(Math.Max(24 * 60, _config.BackupIntervalMinutes * 3));
+        return (utcNow ?? DateTime.UtcNow) - last.Value > threshold;
+    }
+
+    public S3VaultReplicaClient? TryCreateS3Client(
+        out string? configurationError,
+        SecretStore? secrets = null,
+        HttpMessageHandler? httpHandler = null)
+    {
+        configurationError = null;
+        string endpoint = (_config.BackupS3EndpointUrl ?? string.Empty).Trim();
+        string bucket = (_config.BackupS3Bucket ?? string.Empty).Trim();
+        string accessKey = (_config.BackupS3AccessKeyId ?? string.Empty).Trim();
+        var store = secrets ?? new SecretStore(SecretStore.DefaultPath);
+        string? secretKey = store.Get(SecretNames.BackupS3SecretKey)?.Trim();
+
+        if (string.IsNullOrWhiteSpace(endpoint))
+        {
+            configurationError = "Enter an S3 Endpoint URL (e.g. Cloudflare R2, Backblaze B2, AWS S3, or MinIO).";
+            return null;
+        }
+        if (string.IsNullOrWhiteSpace(bucket))
+        {
+            configurationError = "Enter an S3 bucket name.";
+            return null;
+        }
+        if (string.IsNullOrWhiteSpace(accessKey) || string.IsNullOrWhiteSpace(secretKey))
+        {
+            configurationError = "Enter and save your S3 Access Key ID and Secret Access Key.";
+            return null;
+        }
+
+        try
+        {
+            var opts = new BackupS3Options(
+                EndpointUrl: endpoint,
+                Bucket: bucket,
+                Region: string.IsNullOrWhiteSpace(_config.BackupS3Region) ? "auto" : _config.BackupS3Region.Trim(),
+                Prefix: string.IsNullOrWhiteSpace(_config.BackupS3Prefix) ? "micavault" : _config.BackupS3Prefix.Trim(),
+                AccessKeyId: accessKey,
+                SecretAccessKey: secretKey);
+            return new S3VaultReplicaClient(opts, httpHandler);
+        }
+        catch (Exception ex)
+        {
+            configurationError = ex.Message;
+            return null;
+        }
+    }
+
+    public async Task<(bool Success, string Message)> TestS3ConnectionAsync(
+        SecretStore? secrets = null,
+        HttpMessageHandler? httpHandler = null,
+        CancellationToken ct = default)
+    {
+        using var client = TryCreateS3Client(out string? err, secrets, httpHandler);
+        if (client == null)
+            return (false, err ?? "S3 is not configured.");
+
+        var (ok, _, msg) = await client.TestConnectionAsync(ct).ConfigureAwait(false);
+        return (ok, msg);
+    }
+
+    public async Task<BackupOffsiteSyncResult> SyncVaultToS3Async(
+        SecretStore? secrets = null,
+        HttpMessageHandler? httpHandler = null,
+        CancellationToken ct = default)
+    {
+        string vaultPath = _config.BackupVaultPath?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(vaultPath) || !BackupRepository.HasVaultAt(vaultPath))
+        {
+            var noVault = new BackupOffsiteSyncResult(0, 0, 0, 0, DateTime.UtcNow, "No initialized local Time Machine vault.");
+            _lastOffsiteSync = noVault;
+            return noVault;
+        }
+
+        using var client = TryCreateS3Client(out string? err, secrets, httpHandler);
+        if (client == null)
+        {
+            var badCfg = new BackupOffsiteSyncResult(0, 0, 0, 0, DateTime.UtcNow, err ?? "S3 is not configured.");
+            _lastOffsiteSync = badCfg;
+            return badCfg;
+        }
+
+        _isOffsiteSyncing = true;
+        _offsiteStatusText = "Syncing encrypted vault to S3…";
+        RaiseChanged();
+        try
+        {
+            var result = await client.SyncLocalToRemoteAsync(
+                vaultPath,
+                deletePrunedRemote: true,
+                onStatus: s => { _offsiteStatusText = s; RaiseChanged(); },
+                ct: ct).ConfigureAwait(false);
+            _lastOffsiteSync = result;
+            _offsiteStatusText = result.Succeeded
+                ? $"Synced ({result.FilesUploaded} uploaded, {result.FilesDeletedRemote} pruned)"
+                : $"Sync failed: {result.Error}";
+            return result;
+        }
+        finally
+        {
+            _isOffsiteSyncing = false;
+            RaiseChanged();
+        }
+    }
+
+    public async Task<BackupOffsiteSyncResult> PullVaultFromS3Async(
+        string destinationVaultPath,
+        SecretStore? secrets = null,
+        HttpMessageHandler? httpHandler = null,
+        CancellationToken ct = default)
+    {
+        using var client = TryCreateS3Client(out string? err, secrets, httpHandler);
+        if (client == null)
+        {
+            return new BackupOffsiteSyncResult(0, 0, 0, 0, DateTime.UtcNow, err ?? "S3 is not configured.");
+        }
+
+        _isOffsiteSyncing = true;
+        _offsiteStatusText = "Pulling encrypted vault from S3…";
+        RaiseChanged();
+        try
+        {
+            var result = await client.PullRemoteToLocalAsync(
+                destinationVaultPath,
+                onStatus: s => { _offsiteStatusText = s; RaiseChanged(); },
+                ct: ct).ConfigureAwait(false);
+            _lastOffsiteSync = result;
+            if (result.Succeeded)
+            {
+                _config.BackupVaultPath = destinationVaultPath;
+                TryEnsureRepositoryUnlocked();
+                _offsiteStatusText = $"Pulled {result.FilesDownloaded} encrypted vault objects.";
+            }
+            else
+            {
+                _offsiteStatusText = $"Pull failed: {result.Error}";
+            }
+            return result;
+        }
+        finally
+        {
+            _isOffsiteSyncing = false;
+            RaiseChanged();
+        }
+    }
 
     public void Dispose()
     {

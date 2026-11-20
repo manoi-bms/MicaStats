@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Kil0bitSystemMonitor.Models;
+using Kil0bitSystemMonitor.Services.Backup;
 using Kil0bitSystemMonitor.Services.History;
 using Kil0bitSystemMonitor.Services.Pad.Ai;
 using Kil0bitSystemMonitor.Services.Sensors;
@@ -21,6 +22,9 @@ namespace Kil0bitSystemMonitor.Services.Ai.Tools
     /// <param name="ForAsk">Whether Ask MicaStats may use them now (<c>AppConfig.AiNotesInAsk</c>); asked at each call.</param>
     /// <param name="ForMcp">Whether MCP clients may use them now (<c>AppConfig.AiNotesInMcp</c>); asked at each call.</param>
     public sealed record NoteAccess(NoteTools Tools, Func<bool> ForAsk, Func<bool> ForMcp);
+
+    /// <summary>Read-only Time Machine backup tools and their Ask / MCP switches.</summary>
+    public sealed record BackupAccess(BackupAiTools Tools, Func<bool> ForAsk, Func<bool> ForMcp);
 
     /// <summary>
     /// The read-only data tools, shared by the in-app assistant and the MCP servers.
@@ -82,6 +86,9 @@ namespace Kil0bitSystemMonitor.Services.Ai.Tools
         /// </summary>
         public NoteAccess? Notes { get; init; }
 
+        /// <summary>Optional Time Machine backup tools and their opt-in switches; null in the offline bridge.</summary>
+        public BackupAccess? Backups { get; init; }
+
         /// <summary>
         /// Receives one line per note tool call: the tool, the surface and counts. Never the
         /// query, a title or note text. Null logs nothing.
@@ -96,6 +103,14 @@ namespace Kil0bitSystemMonitor.Services.Ai.Tools
         public Task<JsonNode> GetNoteForAskAsync(JsonObject? args, CancellationToken ct = default,
                                                  int maxTokens = 0, int maxLines = NoteTools.MaxLines) =>
             NoteToolAsync(ToolNames.GetNote, forAsk: true, args, ct, maxTokens, maxLines);
+
+        /// <summary><c>get_backup_status</c> for Ask MicaStats: refused unless <see cref="BackupAccess.ForAsk"/> says yes now.</summary>
+        public Task<JsonNode> GetBackupStatusForAskAsync(CancellationToken ct = default) =>
+            BackupToolAsync(ToolNames.GetBackupStatus, forAsk: true, null, ct);
+
+        /// <summary><c>search_backup_history</c> for Ask MicaStats: refused unless <see cref="BackupAccess.ForAsk"/> says yes now.</summary>
+        public Task<JsonNode> SearchBackupHistoryForAskAsync(JsonObject? args, CancellationToken ct = default) =>
+            BackupToolAsync(ToolNames.SearchBackupHistory, forAsk: true, args, ct);
 
         /// <summary>
         /// <c>get_live_status</c>: the latest snapshot (CPU, per-core summary, temperatures, memory,
@@ -132,6 +147,9 @@ namespace Kil0bitSystemMonitor.Services.Ai.Tools
                 case ToolNames.SearchNotes:
                 case ToolNames.GetNote:
                     return await NoteToolAsync(tool, forAsk: false, args, ct).ConfigureAwait(false);
+                case ToolNames.GetBackupStatus:
+                case ToolNames.SearchBackupHistory:
+                    return await BackupToolAsync(tool, forAsk: false, args, ct).ConfigureAwait(false);
                 case ToolNames.GetLiveStatus:
                     return await GetLiveStatusAsync(ct).ConfigureAwait(false);
                 case ToolNames.GetHistory:
@@ -241,6 +259,35 @@ namespace Kil0bitSystemMonitor.Services.Ai.Tools
             if (result == null) return ToolJson.Error("The tool returned nothing.");
             LogNote(who + NoteCounts(result));
             return result;
+        }
+
+        private Task<JsonNode> BackupToolAsync(string tool, bool forAsk, JsonObject? args, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            BackupAccess? access = Backups;
+            if (access == null)
+                return Task.FromResult<JsonNode>(ToolJson.Error(OfflineMicaData.NotRunningMessage));
+
+            Func<bool> allowed = forAsk ? access.ForAsk : access.ForMcp;
+            if (!Allowed(allowed))
+                return Task.FromResult<JsonNode>(ToolJson.Error(BackupAiTools.OffMessage));
+
+            JsonNode result;
+            try
+            {
+                result = tool == ToolNames.GetBackupStatus
+                    ? access.Tools.GetStatus()
+                    : access.Tools.SearchHistory(args);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return Task.FromResult<JsonNode>(ToolJson.Error("MicaStats could not read Time Machine data (" + ex.GetType().Name + ")"));
+            }
+
+            if (!Allowed(allowed))
+                return Task.FromResult<JsonNode>(ToolJson.Error(BackupAiTools.OffMessage));
+
+            return Task.FromResult<JsonNode>(_redactor.RedactJson(result) ?? ToolJson.Error("The tool returned nothing."));
         }
 
         /// <summary>A switch as it is now. One that cannot be read counts as off.</summary>

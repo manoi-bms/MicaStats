@@ -1982,9 +1982,10 @@ public class NoteToolsWiringTests : IDisposable
         // Ask reads the Ask switch, MCP reads the MCP switch: in that order, right after the note tools.
         Assert.Contains("ui, start: () => PadHost.StartForNoteTools())), () => settings.AiNotesInAsk, () => settings.AiNotesInMcp),",
             ai, StringComparison.Ordinal);
-        // The list the local HTTP server gives its clients follows the MCP switch too.
+        // The list the local HTTP server gives its clients follows the MCP switches too.
         Assert.Contains("AppConfig settings = config!; Func<bool> notesListed = () => settings.AiNotesInMcp;", ai, StringComparison.Ordinal);
-        Assert.Contains("McpToolSet.CreateOptions(invoke, version, notesListed)", ai, StringComparison.Ordinal);
+        Assert.Contains("Func<bool> backupsListed = () => settings.AiBackupInMcp;", ai, StringComparison.Ordinal);
+        Assert.Contains("McpToolSet.CreateOptions(invoke, version, notesListed, backupsListed)", ai, StringComparison.Ordinal);
         // Nowhere else, and nothing in their place.
         Assert.Equal(1, Count(ai, "AiNotesInAsk"));
         Assert.Equal(2, Count(ai, "AiNotesInMcp"));

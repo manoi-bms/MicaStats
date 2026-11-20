@@ -159,4 +159,7 @@ The live, five-stage report of an active backup—preparing, scanning changes, b
 The window for stepping across backup snapshots on a timeline, filtering to dates where a file changed, comparing text differences against the current file on disk, and restoring either a safe copy or a replacement.
 
 **Extract Text (Screen OCR)**
-Optical character recognition integrated into Screen Capture (`Ctrl+Shift+5` direct region OCR or **Extract Text** inside the capture editor). Recognizes visible text across regular and tall scrolling captures using offline Windows OCR or optional configured AI Vision, highlights detected text lines on the screenshot, and copies text or sends it into a new MicaPad note.
+Optical character recognition integrated into Screen Capture (`Ctrl+Shift+5` direct region OCR or **Extract Text** inside the capture editor). Recognizes visible text across regular and tall scrolling captures using offline Windows OCR, a user-configured Custom OCR API, or optional configured AI Vision, highlights detected text lines on the screenshot, and copies text or sends it into a new MicaPad note.
+
+**Offsite S3 Cloud Mirror**
+Optional zero-knowledge 3-2-1 replication of Time Machine's pre-encrypted packfiles, indexes, snapshot manifests, and vault header to any S3-compatible bucket (Cloudflare R2, Backblaze B2, AWS S3, or MinIO) using AWS Signature v4, without uploading plaintext or local DPAPI keys.

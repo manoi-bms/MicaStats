@@ -49,5 +49,8 @@ namespace Kil0bitSystemMonitor.Services.Ai
 
         /// <summary>Optional API key / bearer token for the dedicated Custom OCR API in Settings → Capture.</summary>
         public const string CaptureOcrKey = "capture-ocr-key";
+
+        /// <summary>Secret Access Key for Time Machine S3-compatible offsite vault replication.</summary>
+        public const string BackupS3SecretKey = "backup-s3-secret";
     }
 }

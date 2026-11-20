@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Kil0bitSystemMonitor.Helpers;
 using Kil0bitSystemMonitor.Models;
+using Kil0bitSystemMonitor.Services.Ai;
 using Kil0bitSystemMonitor.Services.Backup;
 using Kil0bitSystemMonitor.Services.Localization;
 
@@ -68,8 +69,18 @@ public partial class BackupSettingsPanel : UserControl
             PauseFullscreenCheck.IsChecked = config.BackupPauseInFullscreen;
             PauseMeetingCheck.IsChecked = config.BackupPauseInMeeting;
             PauseBatteryCheck.IsChecked = config.BackupPauseOnLowBattery;
+            AiBackupInAskCheck.IsChecked = config.AiBackupInAsk;
+            AiBackupInMcpCheck.IsChecked = config.AiBackupInMcp;
             ExclusionsBox.Text = string.Join(", ", config.BackupCustomExclusions);
             SelectIntervalItem(config.BackupIntervalMinutes);
+
+            OffsiteEnabledToggle.IsOn = config.BackupOffsiteEnabled;
+            S3EndpointUrlBox.Text = config.BackupS3EndpointUrl;
+            S3BucketBox.Text = config.BackupS3Bucket;
+            S3RegionBox.Text = string.IsNullOrWhiteSpace(config.BackupS3Region) ? "auto" : config.BackupS3Region;
+            S3PrefixBox.Text = string.IsNullOrWhiteSpace(config.BackupS3Prefix) ? "micavault" : config.BackupS3Prefix;
+            S3AccessKeyBox.Text = config.BackupS3AccessKeyId;
+            RefreshS3SecretState();
 
             if (_service != null)
             {
@@ -116,9 +127,11 @@ public partial class BackupSettingsPanel : UserControl
             BackupVaultState.DestinationOffline => UiText.Format("Vault drive is offline ({0}). Backups will resume automatically when connected.", _config.BackupVaultPath),
             BackupVaultState.NeedsVaultInit => UiText.Tr("Folder selected. Set a recovery passphrase below to initialize the encrypted vault."),
             BackupVaultState.LockedNeedsPassphrase => UiText.Tr("Vault is locked on this PC. Enter your recovery passphrase below to unlock."),
-            BackupVaultState.Ready => _config.BackupEnabled
-                ? UiText.Format("Ready · Automatic backups are on ({0}).", _config.BackupVaultPath)
-                : UiText.Format("Vault unlocked ({0}) · Turn on the switch above for scheduled backups.", _config.BackupVaultPath),
+            BackupVaultState.Ready => _service?.IsBackupOverdue() == true
+                ? UiText.Format("Backup overdue · Last snapshot is older than schedule ({0}).", _config.BackupVaultPath)
+                : _config.BackupEnabled
+                    ? UiText.Format("Ready · Automatic backups are on ({0}).", _config.BackupVaultPath)
+                    : UiText.Format("Vault unlocked ({0}) · Turn on the switch above for scheduled backups.", _config.BackupVaultPath),
             _ => string.Empty,
         };
 
@@ -158,6 +171,13 @@ public partial class BackupSettingsPanel : UserControl
         BackUpNowButton.IsEnabled = canStart;
         PinMilestoneButton.IsEnabled = canStart;
         BrowseTimelineButton.IsEnabled = vaultState is BackupVaultState.Ready or BackupVaultState.LockedNeedsPassphrase;
+
+        bool s3Busy = _service?.IsOffsiteSyncing == true;
+        TestS3Button.IsEnabled = !s3Busy;
+        SyncS3NowButton.IsEnabled = !s3Busy && BackupRepository.HasVaultAt(_config.BackupVaultPath);
+        PullS3VaultButton.IsEnabled = !s3Busy && !active;
+        if (!string.IsNullOrEmpty(_service?.OffsiteStatusText))
+            S3SyncStatusText.Text = _service!.OffsiteStatusText;
         VerifyVaultButton.IsEnabled = canStart;
 
         RefreshProgressInspector(progress);
@@ -500,6 +520,109 @@ public partial class BackupSettingsPanel : UserControl
         _config.BackupPauseInFullscreen = PauseFullscreenCheck.IsChecked == true;
         _config.BackupPauseInMeeting = PauseMeetingCheck.IsChecked == true;
         _config.BackupPauseOnLowBattery = PauseBatteryCheck.IsChecked == true;
+        _config.AiBackupInAsk = AiBackupInAskCheck.IsChecked == true;
+        _config.AiBackupInMcp = AiBackupInMcpCheck.IsChecked == true;
+    }
+
+    private void RefreshS3SecretState()
+    {
+        var store = new SecretStore(SecretStore.DefaultPath);
+        bool saved = store.Has(SecretNames.BackupS3SecretKey);
+        S3SecretStateText.Text = saved
+            ? UiText.Tr("Secret key saved")
+            : UiText.Tr("No secret key saved");
+        RemoveS3SecretButton.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void CommitS3Fields()
+    {
+        if (_loading || _config == null) return;
+        _config.BackupOffsiteEnabled = OffsiteEnabledToggle.IsOn;
+        _config.BackupS3EndpointUrl = S3EndpointUrlBox.Text.Trim();
+        _config.BackupS3Bucket = S3BucketBox.Text.Trim();
+        _config.BackupS3Region = string.IsNullOrWhiteSpace(S3RegionBox.Text) ? "auto" : S3RegionBox.Text.Trim();
+        _config.BackupS3Prefix = string.IsNullOrWhiteSpace(S3PrefixBox.Text) ? "micavault" : S3PrefixBox.Text.Trim();
+        _config.BackupS3AccessKeyId = S3AccessKeyBox.Text.Trim();
+    }
+
+    private void OnOffsiteToggled(object sender, RoutedEventArgs e) => CommitS3Fields();
+
+    private void OnS3FieldCommitted(object sender, RoutedEventArgs e) => CommitS3Fields();
+
+    private void OnSaveS3Secret(object sender, RoutedEventArgs e)
+    {
+        string secret = S3SecretKeyBox.Password.Trim();
+        if (string.IsNullOrEmpty(secret)) return;
+        var store = new SecretStore(SecretStore.DefaultPath);
+        store.Set(SecretNames.BackupS3SecretKey, secret);
+        S3SecretKeyBox.Password = string.Empty;
+        RefreshS3SecretState();
+    }
+
+    private void OnRemoveS3Secret(object sender, RoutedEventArgs e)
+    {
+        var store = new SecretStore(SecretStore.DefaultPath);
+        store.Remove(SecretNames.BackupS3SecretKey);
+        S3SecretKeyBox.Password = string.Empty;
+        RefreshS3SecretState();
+    }
+
+    private async void OnTestS3Connection(object sender, RoutedEventArgs e)
+    {
+        if (_service == null) return;
+        CommitS3Fields();
+        if (!string.IsNullOrWhiteSpace(S3SecretKeyBox.Password))
+            OnSaveS3Secret(sender, e);
+
+        TestS3Button.IsEnabled = false;
+        S3SyncStatusText.Text = UiText.Tr("Testing S3 connection…");
+        try
+        {
+            var (ok, message) = await _service.TestS3ConnectionAsync();
+            S3SyncStatusText.Text = message;
+            S3SyncStatusText.Foreground = ok ? GreenBrush : RedBrush;
+        }
+        finally
+        {
+            TestS3Button.IsEnabled = true;
+        }
+    }
+
+    private async void OnSyncS3Now(object sender, RoutedEventArgs e)
+    {
+        if (_service == null) return;
+        CommitS3Fields();
+        if (!string.IsNullOrWhiteSpace(S3SecretKeyBox.Password))
+            OnSaveS3Secret(sender, e);
+
+        var res = await _service.SyncVaultToS3Async();
+        S3SyncStatusText.Foreground = res.Succeeded ? GreenBrush : RedBrush;
+        Refresh();
+    }
+
+    private async void OnPullVaultFromS3(object sender, RoutedEventArgs e)
+    {
+        if (_service == null || _config == null) return;
+        CommitS3Fields();
+        if (!string.IsNullOrWhiteSpace(S3SecretKeyBox.Password))
+            OnSaveS3Secret(sender, e);
+
+        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = UiText.Tr("Choose a local folder to download the encrypted cloud vault into"),
+            UseDescriptionForTitle = true,
+        };
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK || string.IsNullOrWhiteSpace(dialog.SelectedPath))
+            return;
+
+        string targetDir = dialog.SelectedPath;
+        if (!BackupRepository.HasVaultAt(targetDir) && !targetDir.EndsWith(".vault", StringComparison.OrdinalIgnoreCase))
+            targetDir = Path.Combine(targetDir, "MicaStatsRestored.vault");
+
+        var res = await _service.PullVaultFromS3Async(targetDir);
+        VaultPathBox.Text = _config.BackupVaultPath;
+        S3SyncStatusText.Foreground = res.Succeeded ? GreenBrush : RedBrush;
+        Refresh();
     }
 
     private void OnAddCustomFolder(object sender, RoutedEventArgs e)

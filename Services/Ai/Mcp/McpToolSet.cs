@@ -57,7 +57,11 @@ public static class McpToolSet
     /// <paramref name="invoke"/> like any other, and the app refuses it there.
     /// </para>
     /// </summary>
-    public static McpServerOptions CreateOptions(ToolInvoker invoke, string serverVersion, Func<bool>? notesAllowed = null)
+    public static McpServerOptions CreateOptions(
+        ToolInvoker invoke,
+        string serverVersion,
+        Func<bool>? notesAllowed = null,
+        Func<bool>? backupsAllowed = null)
     {
         var handlers = new Handlers(invoke);
         var options = new McpServerOptions
@@ -88,10 +92,14 @@ public static class McpToolSet
                     "Search the user's MicaPad notes (open and closed) and return matching passages with their note id, title, heading and line numbers."),
                 Tool(handlers.GetNote, ToolNames.GetNote,
                     "Read lines of one MicaPad note by the noteId from search_notes."),
+                Tool(handlers.GetBackupStatus, ToolNames.GetBackupStatus,
+                    "Read Time Machine backup status: vault readiness, schedule, overdue flag, snapshot count, protected bytes, offsite S3 sync state, and recent runs."),
+                Tool(handlers.SearchBackupHistory, ToolNames.SearchBackupHistory,
+                    "Search across Time Machine snapshots by filename or relative path substring to locate added, modified, or deleted files."),
             },
         };
         options.Filters.Request.ListToolsFilters.Add(next => async (request, ct) =>
-            ListedTools(await next(request, ct).ConfigureAwait(false), NotesAllowed(notesAllowed)));
+            ListedTools(await next(request, ct).ConfigureAwait(false), NotesAllowed(notesAllowed), NotesAllowed(backupsAllowed)));
         return options;
     }
 
@@ -112,15 +120,25 @@ public static class McpToolSet
     /// The list a client gets: every other tool as the SDK listed it, then the note tools in
     /// <see cref="ToolNames.Notes"/> order when they are allowed, and not at all when they are not.
     /// </summary>
-    private static ListToolsResult ListedTools(ListToolsResult result, bool notesAllowed)
+    private static ListToolsResult ListedTools(ListToolsResult result, bool notesAllowed, bool backupsAllowed)
     {
         var listed = new List<ListedTool>(result.Tools.Count);
         foreach (ListedTool tool in result.Tools)
-            if (!ToolNames.Notes.Contains(tool.Name)) listed.Add(tool);
+        {
+            if (!ToolNames.Notes.Contains(tool.Name) && !ToolNames.Backups.Contains(tool.Name))
+                listed.Add(tool);
+        }
 
         if (notesAllowed)
         {
             foreach (string name in ToolNames.Notes)
+                foreach (ListedTool tool in result.Tools)
+                    if (tool.Name == name) listed.Add(tool);
+        }
+
+        if (backupsAllowed)
+        {
+            foreach (string name in ToolNames.Backups)
                 foreach (ListedTool tool in result.Tools)
                     if (tool.Name == name) listed.Add(tool);
         }
@@ -213,6 +231,19 @@ public static class McpToolSet
                 ["noteId"] = noteId,
                 ["firstLine"] = firstLine,
                 ["lineCount"] = lineCount,
+            }, cancellationToken);
+
+        public Task<string> GetBackupStatus(CancellationToken cancellationToken = default) =>
+            CallAsync(ToolNames.GetBackupStatus, null, cancellationToken);
+
+        public Task<string> SearchBackupHistory(
+            [Description("Filename or relative path substring to search across Time Machine snapshots.")] string query,
+            [Description("Most matching snapshot entries to return, 1 to 30.")] int limit = 15,
+            CancellationToken cancellationToken = default) =>
+            CallAsync(ToolNames.SearchBackupHistory, new JsonObject
+            {
+                ["query"] = query,
+                ["limit"] = limit,
             }, cancellationToken);
 
         private async Task<string> CallAsync(string tool, JsonObject? args, CancellationToken ct)

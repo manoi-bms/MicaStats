@@ -810,6 +810,14 @@ namespace Kil0bitSystemMonitor.Models
         private bool _backupPauseInFullscreen = true;
         private bool _backupPauseInMeeting = true;
         private bool _backupPauseOnLowBattery = true;
+        private bool _backupOffsiteEnabled;
+        private string _backupS3EndpointUrl = "";
+        private string _backupS3Bucket = "";
+        private string _backupS3Region = "auto";
+        private string _backupS3Prefix = "micavault";
+        private string _backupS3AccessKeyId = "";
+        private bool _aiBackupInAsk;
+        private bool _aiBackupInMcp;
 
         public bool BackupEnabled { get => _backupEnabled; set => Set(ref _backupEnabled, value); }
         public string BackupVaultPath { get => _backupVaultPath; set => Set(ref _backupVaultPath, (value ?? "").Trim()); }
@@ -831,6 +839,14 @@ namespace Kil0bitSystemMonitor.Models
         public bool BackupPauseInFullscreen { get => _backupPauseInFullscreen; set => Set(ref _backupPauseInFullscreen, value); }
         public bool BackupPauseInMeeting { get => _backupPauseInMeeting; set => Set(ref _backupPauseInMeeting, value); }
         public bool BackupPauseOnLowBattery { get => _backupPauseOnLowBattery; set => Set(ref _backupPauseOnLowBattery, value); }
+        public bool BackupOffsiteEnabled { get => _backupOffsiteEnabled; set => Set(ref _backupOffsiteEnabled, value); }
+        public string BackupS3EndpointUrl { get => _backupS3EndpointUrl; set => Set(ref _backupS3EndpointUrl, (value ?? "").Trim()); }
+        public string BackupS3Bucket { get => _backupS3Bucket; set => Set(ref _backupS3Bucket, (value ?? "").Trim()); }
+        public string BackupS3Region { get => _backupS3Region; set => Set(ref _backupS3Region, string.IsNullOrWhiteSpace(value) ? "auto" : value.Trim()); }
+        public string BackupS3Prefix { get => _backupS3Prefix; set => Set(ref _backupS3Prefix, (value ?? "").Trim()); }
+        public string BackupS3AccessKeyId { get => _backupS3AccessKeyId; set => Set(ref _backupS3AccessKeyId, (value ?? "").Trim()); }
+        public bool AiBackupInAsk { get => _aiBackupInAsk; set => Set(ref _aiBackupInAsk, value); }
+        public bool AiBackupInMcp { get => _aiBackupInMcp; set => Set(ref _aiBackupInMcp, value); }
         public string StackChanDeviceAddress { get => _stackChanDeviceAddress; set => Set(ref _stackChanDeviceAddress, (value ?? "").Trim()); }
         public string StackChanDeviceName { get => _stackChanDeviceName; set => Set(ref _stackChanDeviceName, (value ?? "").Trim()); }
         public bool StackChanReactToLoad { get => _stackChanReactToLoad; set => Set(ref _stackChanReactToLoad, value); }

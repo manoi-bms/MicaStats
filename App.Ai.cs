@@ -84,6 +84,10 @@ public partial class App
                             ui, start: () => PadHost.StartForNoteTools())),
                     () => settings.AiNotesInAsk,
                     () => settings.AiNotesInMcp),
+                Backups = new Services.Ai.Tools.BackupAccess(
+                    new Services.Backup.BackupAiTools(() => Backup, () => settings),
+                    () => settings.AiBackupInAsk,
+                    () => settings.AiBackupInMcp),
                 // The tool, the surface and counts: never a query, a title or note text.
                 NoteLog = line => DiagnosticsLog.Log("ai", line),
             };
@@ -350,10 +354,11 @@ public partial class App
             // list request. A call is checked again by the tools themselves (tools.Notes.ForMcp).
             AppConfig settings = config!;
             Func<bool> notesListed = () => settings.AiNotesInMcp;
+            Func<bool> backupsListed = () => settings.AiBackupInMcp;
             var host = new Kil0bitSystemMonitor.Services.Ai.Mcp.McpHttpHost(
                 port,
                 ReadMcpHttpToken,
-                () => Kil0bitSystemMonitor.Services.Ai.Mcp.McpToolSet.CreateOptions(invoke, version, notesListed),
+                () => Kil0bitSystemMonitor.Services.Ai.Mcp.McpToolSet.CreateOptions(invoke, version, notesListed, backupsListed),
                 message => Kil0bitSystemMonitor.Services.DiagnosticsLog.Warn("mcp", message));
             if (host.TryStart(out string? problem))
             {

@@ -143,9 +143,11 @@ public sealed record BackupRunRecord(
     [property: JsonPropertyName("skipped")] IReadOnlyList<BackupSkippedFile> Skipped,
     [property: JsonPropertyName("error")] string? ErrorMessage = null);
 
-/// <summary>Smart directory/file exclusions matching developer &amp; Windows transient caches by default.</summary>
+/// <summary>Smart directory/file exclusions matching developer &amp; Windows transient caches by default, plus subtree <c>.micabackupignore</c> files.</summary>
 public sealed class BackupExclusions
 {
+    public const string IgnoreFileName = ".micabackupignore";
+
     public static readonly IReadOnlyList<string> DefaultDirectoryNames =
     [
         "node_modules", "bin", "obj", ".vs", ".idea", "__pycache__", ".gradle", ".pytest_cache",
@@ -159,6 +161,7 @@ public sealed class BackupExclusions
     ];
 
     private readonly HashSet<string> _dirNames;
+    private readonly HashSet<string> _fileNames;
     private readonly HashSet<string> _extensions;
     private readonly List<string> _customSubstrings;
 
@@ -167,27 +170,90 @@ public sealed class BackupExclusions
         _dirNames = new HashSet<string>(
             useDefaults ? DefaultDirectoryNames : Array.Empty<string>(),
             StringComparer.OrdinalIgnoreCase);
+        _fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         _extensions = new HashSet<string>(
             useDefaults ? DefaultExtensions : Array.Empty<string>(),
             StringComparer.OrdinalIgnoreCase);
         _customSubstrings = new List<string>();
 
-        if (customPatterns == null) return;
-        foreach (string raw in customPatterns)
+        if (customPatterns != null)
+            AddPatterns(customPatterns);
+    }
+
+    private BackupExclusions(
+        HashSet<string> dirNames,
+        HashSet<string> fileNames,
+        HashSet<string> extensions,
+        List<string> customSubstrings)
+    {
+        _dirNames = dirNames;
+        _fileNames = fileNames;
+        _extensions = extensions;
+        _customSubstrings = customSubstrings;
+    }
+
+    /// <summary>
+    /// Returns a child exclusion set incorporating any <c>.micabackupignore</c> rules found directly
+    /// inside <paramref name="directoryPath"/>, or <c>this</c> when no ignore file exists.
+    /// </summary>
+    public BackupExclusions WithDirectoryIgnoreFile(string directoryPath)
+    {
+        if (string.IsNullOrWhiteSpace(directoryPath))
+            return this;
+
+        string ignorePath = Path.Combine(directoryPath, IgnoreFileName);
+        if (!File.Exists(ignorePath))
+            return this;
+
+        string[] lines;
+        try
+        {
+            lines = File.ReadAllLines(ignorePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return this;
+        }
+
+        var nextDirs = new HashSet<string>(_dirNames, StringComparer.OrdinalIgnoreCase);
+        var nextFiles = new HashSet<string>(_fileNames, StringComparer.OrdinalIgnoreCase);
+        var nextExts = new HashSet<string>(_extensions, StringComparer.OrdinalIgnoreCase);
+        var nextSubs = new List<string>(_customSubstrings);
+
+        var child = new BackupExclusions(nextDirs, nextFiles, nextExts, nextSubs);
+        int beforeCount = nextDirs.Count + nextFiles.Count + nextExts.Count + nextSubs.Count;
+        child.AddPatterns(lines);
+        int afterCount = nextDirs.Count + nextFiles.Count + nextExts.Count + nextSubs.Count;
+        return afterCount == beforeCount ? this : child;
+    }
+
+    private void AddPatterns(IEnumerable<string> patterns)
+    {
+        foreach (string raw in patterns)
         {
             string pattern = raw.Trim();
-            if (pattern.Length == 0) continue;
-            if (pattern.StartsWith("*.", StringComparison.Ordinal) && !pattern.AsSpan(2).ContainsAny('/', '\\'))
+            if (pattern.Length == 0 || pattern.StartsWith('#'))
+                continue;
+
+            bool trailingSlash = pattern.EndsWith('/') || pattern.EndsWith('\\');
+            string trimmedSlash = pattern.Trim('/');
+            trimmedSlash = trimmedSlash.Trim('\\');
+            if (trimmedSlash.Length == 0)
+                continue;
+
+            if (!trailingSlash && pattern.StartsWith("*.", StringComparison.Ordinal) && !pattern.AsSpan(2).ContainsAny('/', '\\', '*'))
             {
                 _extensions.Add(pattern[1..]);
             }
-            else if (!pattern.AsSpan().ContainsAny('/', '\\', '*'))
+            else if (!trimmedSlash.AsSpan().ContainsAny('/', '\\', '*'))
             {
-                _dirNames.Add(pattern);
+                _dirNames.Add(trimmedSlash);
+                if (!trailingSlash)
+                    _fileNames.Add(trimmedSlash);
             }
             else
             {
-                _customSubstrings.Add(pattern.Replace('/', '\\').Trim('*'));
+                _customSubstrings.Add(trimmedSlash.Replace('/', '\\').Trim('*'));
             }
         }
     }
@@ -218,6 +284,7 @@ public sealed class BackupExclusions
         if (ext.Length > 0 && _extensions.Contains(ext)) return true;
         string name = Path.GetFileName(fullPath);
         if (name.StartsWith("~$", StringComparison.Ordinal)) return true; // Office lock files
+        if (_fileNames.Contains(name)) return true;
 
         foreach (string fragment in _customSubstrings)
         {

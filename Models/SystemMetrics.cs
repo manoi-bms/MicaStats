@@ -800,6 +800,8 @@ namespace Kil0bitSystemMonitor.Models
         // Time Machine backup ("MicaVault"): off by default; unlocks silently via local DPAPI or via recovery passphrase.
         private bool _backupEnabled;
         private string _backupVaultPath = "";
+        private string _backupVaultVolumeId = "";
+        private bool _backupAutoResumeOnDriveArrival = true;
         private int _backupIntervalMinutes = 60;
         private bool _backupIncludeMicaStats = true;
         private bool _backupIncludeDocuments;
@@ -821,6 +823,8 @@ namespace Kil0bitSystemMonitor.Models
 
         public bool BackupEnabled { get => _backupEnabled; set => Set(ref _backupEnabled, value); }
         public string BackupVaultPath { get => _backupVaultPath; set => Set(ref _backupVaultPath, (value ?? "").Trim()); }
+        public string BackupVaultVolumeId { get => _backupVaultVolumeId; set => Set(ref _backupVaultVolumeId, (value ?? "").Trim()); }
+        public bool BackupAutoResumeOnDriveArrival { get => _backupAutoResumeOnDriveArrival; set => Set(ref _backupAutoResumeOnDriveArrival, value); }
         public int BackupIntervalMinutes { get => _backupIntervalMinutes; set => Set(ref _backupIntervalMinutes, Math.Clamp(value, 15, 1440)); }
         public bool BackupIncludeMicaStats { get => _backupIncludeMicaStats; set => Set(ref _backupIncludeMicaStats, value); }
         public bool BackupIncludeDocuments { get => _backupIncludeDocuments; set => Set(ref _backupIncludeDocuments, value); }

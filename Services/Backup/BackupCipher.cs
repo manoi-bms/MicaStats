@@ -201,6 +201,39 @@ public sealed class BackupVaultKeys : IDisposable
         !string.IsNullOrWhiteSpace(dpapiDirectory) &&
         File.Exists(LocalKeyPath(dpapiDirectory, repoId));
 
+    /// <summary>
+    /// Re-wraps the already-unlocked master and MAC keys under a new recovery passphrase with a fresh 32-byte salt,
+    /// rotating <c>repo.json</c> in O(1) without re-encrypting existing packfiles or snapshots.
+    /// </summary>
+    public BackupRepoHeader RewrapHeader(BackupRepoHeader currentHeader, string newPassphrase, int? kdfIterations = null)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(currentHeader);
+        if (string.IsNullOrWhiteSpace(newPassphrase))
+            throw new ArgumentException("A non-empty recovery passphrase is required.", nameof(newPassphrase));
+
+        int iterations = kdfIterations ?? currentHeader.KdfIterations;
+        if (iterations < 10_000)
+            throw new ArgumentOutOfRangeException(nameof(kdfIterations));
+
+        Span<byte> combined = stackalloc byte[CombinedKeyBytes];
+        _masterKey.CopyTo(combined[..KeyBytes]);
+        _macKey.CopyTo(combined[KeyBytes..]);
+
+        Span<byte> salt = stackalloc byte[32];
+        RandomNumberGenerator.Fill(salt);
+
+        byte[] wrapped = WrapKeyMaterial(RepoId, newPassphrase, salt, iterations, combined);
+        CryptographicOperations.ZeroMemory(combined);
+
+        return currentHeader with
+        {
+            KdfIterations = iterations,
+            SaltHex = Convert.ToHexString(salt).ToLowerInvariant(),
+            WrappedKeysHex = Convert.ToHexString(wrapped).ToLowerInvariant(),
+        };
+    }
+
     /// <summary>Keyed HMAC-SHA256 content identifier (64 lowercase hex chars).</summary>
     public string ComputeChunkId(ReadOnlySpan<byte> plaintext)
     {

@@ -66,6 +66,7 @@ public partial class BackupSettingsPanel : UserControl
             IncludeDocumentsCheck.IsChecked = config.BackupIncludeDocuments;
             IncludeDesktopCheck.IsChecked = config.BackupIncludeDesktop;
             IncludePicturesCheck.IsChecked = config.BackupIncludePictures;
+            AutoResumeDriveCheck.IsChecked = config.BackupAutoResumeOnDriveArrival;
             PauseFullscreenCheck.IsChecked = config.BackupPauseInFullscreen;
             PauseMeetingCheck.IsChecked = config.BackupPauseInMeeting;
             PauseBatteryCheck.IsChecked = config.BackupPauseOnLowBattery;
@@ -120,6 +121,12 @@ public partial class BackupSettingsPanel : UserControl
 
         BackupVaultState vaultState = _service?.GetVaultState() ??
             (string.IsNullOrWhiteSpace(_config.BackupVaultPath) ? BackupVaultState.Unconfigured : BackupVaultState.NeedsVaultInit);
+
+        if (!VaultPathBox.IsKeyboardFocusWithin &&
+            !string.Equals(VaultPathBox.Text, _config.BackupVaultPath, StringComparison.Ordinal))
+        {
+            VaultPathBox.Text = _config.BackupVaultPath;
+        }
 
         VaultStatusText.Text = vaultState switch
         {
@@ -179,6 +186,10 @@ public partial class BackupSettingsPanel : UserControl
         if (!string.IsNullOrEmpty(_service?.OffsiteStatusText))
             S3SyncStatusText.Text = _service!.OffsiteStatusText;
         VerifyVaultButton.IsEnabled = canStart;
+        SaveRecoveryKitButton.IsEnabled = BackupRepository.HasVaultAt(_config.BackupVaultPath);
+        ToggleChangePassphraseButton.IsEnabled = canStart;
+        if (vaultState != BackupVaultState.Ready)
+            RotatePassphrasePanel.Visibility = Visibility.Collapsed;
 
         RefreshProgressInspector(progress);
         RefreshRecentRuns();
@@ -505,9 +516,89 @@ public partial class BackupSettingsPanel : UserControl
         var repo = _service?.TryEnsureRepositoryUnlocked();
         if (repo == null) return;
         var (verified, corrupted) = repo.VerifyIntegritySample(300);
+        IntegrityResultText.Foreground = corrupted == 0 ? GreenBrush : RedBrush;
         IntegrityResultText.Text = corrupted == 0
             ? UiText.Format("Verified {0} encrypted chunks — all intact.", verified)
             : UiText.Format("Warning: {0} corrupted chunks detected out of {1}.", corrupted, verified + corrupted);
+    }
+
+    private void OnSaveRecoveryKit(object sender, RoutedEventArgs e)
+    {
+        string? html = _service?.BuildRecoveryKitHtml();
+        if (string.IsNullOrEmpty(html)) return;
+
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = UiText.Tr("Save Emergency Recovery Kit"),
+            FileName = "MicaStats-TimeMachine-Recovery-Kit.html",
+            Filter = "HTML Recovery Sheet (*.html)|*.html",
+            DefaultExt = ".html",
+        };
+        if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.FileName))
+            return;
+
+        File.WriteAllText(dialog.FileName, html, System.Text.Encoding.UTF8);
+        IntegrityResultText.Foreground = GreenBrush;
+        IntegrityResultText.Text = UiText.Format("Recovery Kit saved to {0}", Path.GetFileName(dialog.FileName));
+    }
+
+    private void OnToggleChangePassphrase(object sender, RoutedEventArgs e)
+    {
+        bool opening = RotatePassphrasePanel.Visibility != Visibility.Visible;
+        RotatePassphrasePanel.Visibility = opening ? Visibility.Visible : Visibility.Collapsed;
+        RotatePassphraseFeedbackText.Visibility = Visibility.Collapsed;
+        CurrentPassphraseBox.Password = string.Empty;
+        NewPassphraseBox.Password = string.Empty;
+    }
+
+    private void OnCancelRotatePassphrase(object sender, RoutedEventArgs e)
+    {
+        CurrentPassphraseBox.Password = string.Empty;
+        NewPassphraseBox.Password = string.Empty;
+        RotatePassphraseFeedbackText.Visibility = Visibility.Collapsed;
+        RotatePassphrasePanel.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnApplyRotatePassphrase(object sender, RoutedEventArgs e)
+    {
+        if (_service == null) return;
+        string current = CurrentPassphraseBox.Password;
+        string next = NewPassphraseBox.Password;
+
+        if (string.IsNullOrEmpty(current))
+        {
+            RotatePassphraseFeedbackText.Text = UiText.Tr("Current recovery passphrase is incorrect.");
+            RotatePassphraseFeedbackText.Visibility = Visibility.Visible;
+            return;
+        }
+        if (next.Length < 6)
+        {
+            RotatePassphraseFeedbackText.Text = UiText.Tr("Use a recovery passphrase of at least 6 characters.");
+            RotatePassphraseFeedbackText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        try
+        {
+            if (!_service.TryRotatePassphrase(next, current))
+            {
+                RotatePassphraseFeedbackText.Text = UiText.Tr("Current recovery passphrase is incorrect.");
+                RotatePassphraseFeedbackText.Visibility = Visibility.Visible;
+                return;
+            }
+
+            CurrentPassphraseBox.Password = string.Empty;
+            NewPassphraseBox.Password = string.Empty;
+            RotatePassphraseFeedbackText.Visibility = Visibility.Collapsed;
+            RotatePassphrasePanel.Visibility = Visibility.Collapsed;
+            IntegrityResultText.Foreground = GreenBrush;
+            IntegrityResultText.Text = UiText.Tr("Recovery passphrase updated.");
+        }
+        catch (Exception ex)
+        {
+            RotatePassphraseFeedbackText.Text = ex.Message;
+            RotatePassphraseFeedbackText.Visibility = Visibility.Visible;
+        }
     }
 
     private void OnScopeChanged(object sender, RoutedEventArgs e)
@@ -517,6 +608,7 @@ public partial class BackupSettingsPanel : UserControl
         _config.BackupIncludeDocuments = IncludeDocumentsCheck.IsChecked == true;
         _config.BackupIncludeDesktop = IncludeDesktopCheck.IsChecked == true;
         _config.BackupIncludePictures = IncludePicturesCheck.IsChecked == true;
+        _config.BackupAutoResumeOnDriveArrival = AutoResumeDriveCheck.IsChecked == true;
         _config.BackupPauseInFullscreen = PauseFullscreenCheck.IsChecked == true;
         _config.BackupPauseInMeeting = PauseMeetingCheck.IsChecked == true;
         _config.BackupPauseOnLowBattery = PauseBatteryCheck.IsChecked == true;

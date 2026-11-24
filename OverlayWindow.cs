@@ -117,7 +117,10 @@ namespace Kil0bitSystemMonitor
         private const int WM_ENTERSIZEMOVE = 0x0231;
         private const int WM_EXITSIZEMOVE = 0x0232;
         private const int WM_DISPLAYCHANGE = 0x007E;
+        private const int WM_DEVICECHANGE = 0x0219;
+        private const int DBT_DEVICEARRIVAL = 0x8000;
         private const int WM_DPICHANGED = 0x02E0;
+        private System.Windows.Threading.DispatcherTimer? _volumeArrivalTimer;
         private const int WM_SETTINGCHANGE = 0x001A;
         private const uint TME_LEAVE = 0x00000002;
         public const int WM_SETICON = 0x0080;
@@ -1774,6 +1777,27 @@ namespace Kil0bitSystemMonitor
                 return (IntPtr)1;
             }
             if (msg == WM_DPICHANGED) { _currentDpi = (uint)(wParam.ToInt32() & 0xFFFF); _dpiScale = _currentDpi / 96.0f; ClearCaches(); AlignToTaskbarCenter(); UpdateLayer(); return IntPtr.Zero; }
+            if (msg == WM_DEVICECHANGE && (wParam.ToInt64() & 0xFFFF) == DBT_DEVICEARRIVAL)
+            {
+                _dispatcher.BeginInvoke(() =>
+                {
+                    if (_disposed) return;
+                    if (_volumeArrivalTimer == null)
+                    {
+                        _volumeArrivalTimer = new System.Windows.Threading.DispatcherTimer
+                        {
+                            Interval = TimeSpan.FromSeconds(2),
+                        };
+                        _volumeArrivalTimer.Tick += (_, _) =>
+                        {
+                            _volumeArrivalTimer.Stop();
+                            if (!_disposed) _ = App.Backup?.NotifyVolumeArrivedAsync();
+                        };
+                    }
+                    _volumeArrivalTimer.Stop();
+                    _volumeArrivalTimer.Start();
+                });
+            }
             if (msg == WM_DISPLAYCHANGE || msg == WM_SETTINGCHANGE)
             {
                 // WM_SETTINGCHANGE is also how Windows announces a light/dark switch. Rebuild

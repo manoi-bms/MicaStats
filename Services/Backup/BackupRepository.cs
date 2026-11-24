@@ -41,7 +41,7 @@ public sealed class BackupRepository : IDisposable
     private bool _disposed;
 
     public string VaultPath { get; }
-    public BackupRepoHeader Header { get; }
+    public BackupRepoHeader Header { get; private set; }
 
     private BackupRepository(
         string vaultPath,
@@ -144,6 +144,34 @@ public sealed class BackupRepository : IDisposable
 
         repository = new BackupRepository(vaultPath, header, keys, chunker, targetPackBytes);
         return true;
+    }
+
+    /// <summary>
+    /// Rotates the vault's portable recovery passphrase in O(1) by re-wrapping the master and MAC keys in <c>repo.json</c>
+    /// with a fresh 32-byte salt—without re-encrypting any packfiles or snapshots.
+    /// When <paramref name="currentPassphrase"/> is provided, verifies it against the current header first.
+    /// </summary>
+    public bool RotatePassphrase(string newPassphrase, string? currentPassphrase = null, int? kdfIterations = null)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (string.IsNullOrWhiteSpace(newPassphrase) || newPassphrase.Length < 6)
+            throw new ArgumentException("Use a recovery passphrase of at least 6 characters.", nameof(newPassphrase));
+
+        lock (_snapshotLock)
+        {
+            if (currentPassphrase != null)
+            {
+                if (!BackupVaultKeys.TryUnlockWithPassphrase(Header, currentPassphrase, out var verified) || verified == null)
+                    return false;
+                verified.Dispose();
+            }
+
+            BackupRepoHeader updated = _keys.RewrapHeader(Header, newPassphrase, kdfIterations);
+            string repoFile = Path.Combine(VaultPath, "repo.json");
+            WriteAtomicBytes(repoFile, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(updated, HeaderJsonOpts)));
+            Header = updated;
+            return true;
+        }
     }
 
     public IReadOnlyList<BackupSnapshot> ListSnapshots(bool forceReload = false)
@@ -341,13 +369,14 @@ public sealed class BackupRepository : IDisposable
                     continue;
 
                 string rootFull = Path.GetFullPath(source.RootPath);
-                var dirs = new Stack<string>();
-                dirs.Push(rootFull);
+                var dirs = new Stack<(string Dir, BackupExclusions ActiveExclusions)>();
+                dirs.Push((rootFull, exclusions));
 
                 while (dirs.Count > 0)
                 {
                     ct.ThrowIfCancellationRequested();
-                    string dir = dirs.Pop();
+                    (string dir, BackupExclusions activeExclusions) = dirs.Pop();
+                    BackupExclusions localExclusions = activeExclusions.WithDirectoryIgnoreFile(dir);
 
                     IEnumerable<string> subDirs;
                     try { subDirs = Directory.EnumerateDirectories(dir); }
@@ -369,8 +398,8 @@ public sealed class BackupRepository : IDisposable
                             continue;
                         }
 
-                        if (!exclusions.ShouldSkipDirectory(sub, VaultPath))
-                            dirs.Push(sub);
+                        if (!localExclusions.ShouldSkipDirectory(sub, VaultPath))
+                            dirs.Push((sub, localExclusions));
                     }
 
                     IEnumerable<string> files;
@@ -383,7 +412,7 @@ public sealed class BackupRepository : IDisposable
 
                     foreach (string file in files)
                     {
-                        if (exclusions.ShouldSkipFile(file)) continue;
+                        if (localExclusions.ShouldSkipFile(file)) continue;
 
                         FileInfo info;
                         try { info = new FileInfo(file); }

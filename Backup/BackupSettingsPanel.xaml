@@ -237,9 +237,44 @@
 
                 <WrapPanel Margin="0,12,0,0">
                     <Button x:Name="VerifyVaultButton" Content="{loc:Text 'Verify vault integrity'}" helpers:ButtonIcon.Glyph="&#xE73E;"
-                            Click="OnVerifyVault" Padding="12,6" Margin="0,0,12,4"/>
-                    <TextBlock x:Name="IntegrityResultText" Style="{StaticResource HintStyle}" VerticalAlignment="Center"/>
+                            Click="OnVerifyVault" Padding="12,6" Margin="0,0,8,6"/>
+                    <Button x:Name="SaveRecoveryKitButton" Content="{loc:Text 'Save Recovery Kit…'}" helpers:ButtonIcon.Glyph="&#xE74E;"
+                            Click="OnSaveRecoveryKit" Padding="12,6" Margin="0,0,8,6"/>
+                    <Button x:Name="ToggleChangePassphraseButton" Content="{loc:Text 'Change passphrase…'}" helpers:ButtonIcon.Glyph="&#xE8D7;"
+                            Click="OnToggleChangePassphrase" Padding="12,6" Margin="0,0,12,6"/>
+                    <TextBlock x:Name="IntegrityResultText" Style="{StaticResource HintStyle}" VerticalAlignment="Center" Margin="0,0,0,6"/>
                 </WrapPanel>
+
+                <Border x:Name="RotatePassphrasePanel" Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                        BorderBrush="{DynamicResource SystemControlElevationBorderBrush}" BorderThickness="1"
+                        CornerRadius="8" Padding="14,12" Margin="0,8,0,0" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Text 'Change recovery passphrase'}" FontWeight="SemiBold" FontSize="14"/>
+                        <TextBlock Text="{loc:Text 'Enter your current passphrase and a new passphrase (at least 6 characters). Existing backups do not need to be re-encrypted.'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,8"/>
+                        <UniformGrid Columns="2" Margin="0,0,0,8">
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="{loc:Text 'Current recovery passphrase'}" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+                                <PasswordBox x:Name="CurrentPassphraseBox" Padding="10,6"
+                                             AutomationProperties.Name="{loc:Text 'Current recovery passphrase'}"/>
+                            </StackPanel>
+                            <StackPanel Margin="6,0,0,0">
+                                <TextBlock Text="{loc:Text 'New recovery passphrase'}" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+                                <PasswordBox x:Name="NewPassphraseBox" Padding="10,6"
+                                             AutomationProperties.Name="{loc:Text 'New recovery passphrase'}"/>
+                            </StackPanel>
+                        </UniformGrid>
+                        <WrapPanel>
+                            <Button x:Name="ApplyRotatePassphraseButton" Content="{loc:Text 'Update passphrase'}"
+                                    helpers:ButtonIcon.Glyph="&#xE72E;" Style="{StaticResource AccentButtonStyle}"
+                                    Click="OnApplyRotatePassphrase" Padding="12,6" Margin="0,0,8,4"/>
+                            <Button x:Name="CancelRotatePassphraseButton" Content="{loc:Text 'Cancel change'}"
+                                    helpers:ButtonIcon.Glyph="&#xE711;"
+                                    Click="OnCancelRotatePassphrase" Padding="12,6" Margin="0,0,8,4"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="RotatePassphraseFeedbackText" Foreground="#FF8A80" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Border>
 
@@ -363,12 +398,14 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <TextBlock Text="{loc:Text 'Extra excluded names or extensions (comma-separated, e.g. *.iso, Downloads)'}"
+                <TextBlock Text="{loc:Text 'Extra excluded names or extensions (comma-separated, e.g. *.iso, Downloads — or place .micabackupignore in a folder)'}"
                            FontWeight="SemiBold" FontSize="12" Margin="0,12,0,5"/>
                 <TextBox x:Name="ExclusionsBox" Padding="10,7" LostFocus="OnExclusionsCommitted" KeyDown="OnExclusionsKeyDown"
                          AutomationProperties.Name="{loc:Text 'Extra excluded names or extensions'}"/>
 
                 <WrapPanel Margin="0,12,0,0">
+                    <CheckBox x:Name="AutoResumeDriveCheck" Content="{loc:Text 'Resume automatically when backup drive is connected'}"
+                              Checked="OnScopeChanged" Unchecked="OnScopeChanged" Margin="0,0,18,4"/>
                     <CheckBox x:Name="PauseFullscreenCheck" Content="{loc:Text 'Pause during fullscreen apps'}"
                               Checked="OnScopeChanged" Unchecked="OnScopeChanged" Margin="0,0,18,4"/>
                     <CheckBox x:Name="PauseMeetingCheck" Content="{loc:Text 'Pause during active meetings'}"

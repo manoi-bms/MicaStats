@@ -56,5 +56,7 @@ namespace Kil0bitSystemMonitor.Pad
         }
 
         private void OnCloseClick(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
+
+        private void OnTimeMachineClick(object sender, RoutedEventArgs e) => App.OpenBackupTimeline();
     }
 }

@@ -163,3 +163,6 @@ Optical character recognition integrated into Screen Capture (`Ctrl+Shift+5` dir
 
 **Offsite S3 Cloud Mirror**
 Optional zero-knowledge 3-2-1 replication of Time Machine's pre-encrypted packfiles, indexes, snapshot manifests, and vault header to any S3-compatible bucket (Cloudflare R2, Backblaze B2, AWS S3, or MinIO) using AWS Signature v4, without uploading plaintext or local DPAPI keys.
+
+**Recovery Kit**
+A printable, self-contained HTML sheet listing a backup vault's identifier, cryptographic parameters, optional S3 cloud coordinates, and new-PC recovery steps, with a blank handwritten passphrase box so plaintext credentials are never written to disk.

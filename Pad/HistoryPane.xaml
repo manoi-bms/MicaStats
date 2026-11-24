@@ -49,6 +49,12 @@
             </DockPanel>
             <TextBlock x:Name="EmptyText" DockPanel.Dock="Top" Margin="12,0,12,8" TextWrapping="Wrap"
                        Foreground="{DynamicResource Pad.Muted}" FontSize="12" Visibility="Collapsed" />
+            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Pad.Border}" BorderThickness="0,1,0,0" Padding="10,6">
+                <Button x:Name="TimeMachineButton" x:FieldModifier="internal" Style="{StaticResource PaneFlatButton}"
+                        Content="{loc:Text 'Time Machine…'}" helpers:ButtonIcon.Glyph="&#xE81C;"
+                        ToolTip="{loc:Text 'Browse older encrypted vault snapshots in Time Machine'}"
+                        HorizontalAlignment="Left" Click="OnTimeMachineClick" />
+            </Border>
             <ListBox x:Name="Versions" Background="Transparent" BorderThickness="0" IsSynchronizedWithCurrentItem="False"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnSelectionChanged">
                 <ListBox.GroupStyle>

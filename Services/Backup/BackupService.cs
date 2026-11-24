@@ -29,8 +29,11 @@ public sealed record BackupEnvironmentProbes(
     Action PreBackupFlush,
     string MicaStatsDataDir,
     string DpapiKeyDir,
-    string RunHistoryFilePath)
+    string RunHistoryFilePath,
+    IBackupVolumeLookup? VolumeLookup = null)
 {
+    public IBackupVolumeLookup EffectiveVolumeLookup => VolumeLookup ?? WindowsBackupVolumeLookup.Instance;
+
     public static BackupEnvironmentProbes Default(Action? preBackupFlush = null)
     {
         string appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MicaStats");
@@ -64,6 +67,7 @@ public sealed class BackupService : IDisposable
 
     private BackupRepository? _repository;
     private string _openedVaultPath = string.Empty;
+    private string? _lastKnownRepoId;
     private CancellationTokenSource? _activeRunCts;
     private volatile bool _manualPause;
     private volatile bool _resumeOnceOverride;
@@ -122,7 +126,7 @@ public sealed class BackupService : IDisposable
 
     public BackupVaultState GetVaultState()
     {
-        string path = _config.BackupVaultPath;
+        string path = ResolveVaultPathIfRemapped();
         if (string.IsNullOrWhiteSpace(path)) return BackupVaultState.Unconfigured;
 
         string? root = Path.GetPathRoot(path);
@@ -138,11 +142,66 @@ public sealed class BackupService : IDisposable
         return BackupVaultState.LockedNeedsPassphrase;
     }
 
+    /// <summary>
+    /// Checks whether the configured USB/external vault drive was mounted under a reassigned drive letter
+    /// (matched by Windows Volume GUID) and updates <see cref="AppConfig.BackupVaultPath"/> automatically.
+    /// </summary>
+    public string ResolveVaultPathIfRemapped()
+    {
+        lock (_stateLock)
+        {
+            return ResolveVaultPathNoLock();
+        }
+    }
+
+    private string ResolveVaultPathNoLock()
+    {
+        string configured = _config.BackupVaultPath;
+        if (string.IsNullOrWhiteSpace(configured))
+            return string.Empty;
+
+        string? root = Path.GetPathRoot(configured);
+        bool configuredReady = (string.IsNullOrEmpty(root) || Directory.Exists(root)) && BackupRepository.HasVaultAt(configured);
+        if (configuredReady)
+        {
+            CaptureVolumeIdNoLock(configured);
+            return configured;
+        }
+
+        string? remapped = BackupVolumeResolver.TryResolveRemappedVaultPath(
+            configured,
+            _config.BackupVaultVolumeId,
+            _probes.EffectiveVolumeLookup,
+            _lastKnownRepoId);
+
+        if (!string.IsNullOrWhiteSpace(remapped))
+        {
+            if (!string.Equals(_config.BackupVaultPath, remapped, StringComparison.OrdinalIgnoreCase))
+            {
+                DiagnosticsLog.Log("backup", $"Backup vault volume remapped from '{_config.BackupVaultPath}' to '{remapped}'.");
+                _config.BackupVaultPath = remapped;
+            }
+            return remapped;
+        }
+
+        return configured;
+    }
+
+    private void CaptureVolumeIdNoLock(string vaultPath)
+    {
+        string? volId = _probes.EffectiveVolumeLookup.TryGetVolumeId(vaultPath);
+        if (!string.IsNullOrWhiteSpace(volId) &&
+            !string.Equals(_config.BackupVaultVolumeId, volId, StringComparison.OrdinalIgnoreCase))
+        {
+            _config.BackupVaultVolumeId = volId;
+        }
+    }
+
     public BackupRepository? TryEnsureRepositoryUnlocked()
     {
         lock (_stateLock)
         {
-            string path = _config.BackupVaultPath;
+            string path = ResolveVaultPathNoLock();
             if (string.IsNullOrWhiteSpace(path))
             {
                 CloseCurrentRepoNoLock();
@@ -166,6 +225,8 @@ public sealed class BackupService : IDisposable
             {
                 _repository = opened;
                 _openedVaultPath = full;
+                _lastKnownRepoId = opened.Header.RepoId;
+                CaptureVolumeIdNoLock(full);
                 return _repository;
             }
 
@@ -182,7 +243,9 @@ public sealed class BackupService : IDisposable
             var created = BackupRepository.InitializeNew(full, passphrase, _probes.DpapiKeyDir, kdfIterations);
             _repository = created;
             _openedVaultPath = full;
+            _lastKnownRepoId = created.Header.RepoId;
             _config.BackupVaultPath = full;
+            CaptureVolumeIdNoLock(full);
         }
         RaiseChanged();
         return _repository!;
@@ -200,11 +263,74 @@ public sealed class BackupService : IDisposable
             {
                 _repository = opened;
                 _openedVaultPath = full;
+                _lastKnownRepoId = opened.Header.RepoId;
                 _config.BackupVaultPath = full;
+                CaptureVolumeIdNoLock(full);
             }
         }
         if (ok) RaiseChanged();
         return ok;
+    }
+
+    /// <summary>
+    /// Rotates the vault's recovery passphrase in <c>repo.json</c> without re-encrypting packfiles.
+    /// </summary>
+    public bool TryRotatePassphrase(string newPassphrase, string? currentPassphrase = null, int? kdfIterations = null)
+    {
+        var repo = TryEnsureRepositoryUnlocked();
+        if (repo == null) return false;
+        bool ok = repo.RotatePassphrase(newPassphrase, currentPassphrase, kdfIterations);
+        if (ok) RaiseChanged();
+        return ok;
+    }
+
+    /// <summary>
+    /// Builds a printable, self-contained HTML Emergency Recovery Kit for the configured vault (never containing plaintext secrets).
+    /// </summary>
+    public string? BuildRecoveryKitHtml(DateTime? generatedUtc = null)
+    {
+        string path = ResolveVaultPathIfRemapped();
+        if (string.IsNullOrWhiteSpace(path)) return null;
+
+        BackupRepoHeader? header = TryEnsureRepositoryUnlocked()?.Header ?? BackupRepository.ReadHeader(path);
+        if (header == null) return null;
+
+        string? label = _probes.EffectiveVolumeLookup.TryGetVolumeLabel(path);
+        return BackupRecoveryKit.BuildHtml(header, path, _config, label, generatedUtc);
+    }
+
+    /// <summary>
+    /// Invoked when Windows reports a newly connected storage volume (<c>WM_DEVICECHANGE</c>).
+    /// Remaps the vault drive letter if needed, unlocks via local DPAPI, and starts an automatic catch-up backup when due.
+    /// </summary>
+    public async Task<BackupRunRecord?> NotifyVolumeArrivedAsync()
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(_config.BackupVaultPath))
+            return null;
+
+        BackupVaultState state = GetVaultState();
+        RaiseChanged();
+
+        if (!_config.BackupEnabled || !_config.BackupAutoResumeOnDriveArrival)
+            return null;
+        if (state != BackupVaultState.Ready || _runGate.CurrentCount == 0)
+            return null;
+        if (EvaluatePauseReason() != BackupPauseReason.None)
+            return null;
+
+        DateTime? lastSuccess = RecentRuns
+            .Where(r => r.SnapshotId != null)
+            .Select(r => (DateTime?)r.FinishedUtc)
+            .FirstOrDefault()
+            ?? ListSnapshots().FirstOrDefault()?.CreatedUtc;
+
+        TimeSpan interval = TimeSpan.FromMinutes(Math.Clamp(_config.BackupIntervalMinutes, 15, 1440));
+        if (lastSuccess == null || DateTime.UtcNow - lastSuccess.Value >= interval)
+        {
+            return await StartBackupAsync(pinned: false, label: "Drive connected").ConfigureAwait(false);
+        }
+
+        return null;
     }
 
     public IReadOnlyList<BackupSnapshot> ListSnapshots(bool forceReload = false)

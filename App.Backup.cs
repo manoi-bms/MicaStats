@@ -14,6 +14,7 @@ namespace Kil0bitSystemMonitor;
 public partial class App
 {
     public static BackupService? Backup { get; private set; }
+    public static BareMetalBackupService? BareMetal { get; private set; }
 
     private static int s_lastAlertedCorruptedChunks;
     private static bool s_alertedOverdueEpisode;
@@ -44,6 +45,7 @@ public partial class App
             service.Changed += () => Dispatcher.BeginInvoke(new Action(() => EvaluateBackupHealthAlerts(service, config.Config)));
             service.StartScheduler();
             Backup = service;
+            BareMetal = new BareMetalBackupService();
         }
         catch (Exception ex)
         {
@@ -105,6 +107,8 @@ public partial class App
     {
         try
         {
+            BareMetal?.Dispose();
+            BareMetal = null;
             Backup?.Dispose();
             Backup = null;
         }

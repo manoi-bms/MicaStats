@@ -352,6 +352,78 @@
             </StackPanel>
         </Border>
 
+        <!-- Card 3C: Bare-Metal System & Disk Image Backup (Bootable WinRE / VHDX Recovery) -->
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="21" Background="#263FD2E4" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <ui:FontIcon Glyph="&#xEDA2;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{loc:Text 'Bare-metal system &amp; disk image (bootable OS recovery)'}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{loc:Text 'Creates a full block-level Windows system image (EFI, Windows boot drive, and recovery partitions as VHDX) restorable onto a blank replacement SSD from any Windows 11 Recovery USB.'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="{loc:Text 'Destination NTFS drive or network share'}" FontWeight="SemiBold" FontSize="12.5" Margin="0,2,0,5"/>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBox x:Name="BareMetalTargetBox"
+                             ui:ControlHelper.PlaceholderText="E:\ or \\NAS\Backups"
+                             Padding="10,7"
+                             LostFocus="OnBareMetalTargetCommitted"
+                             KeyDown="OnBareMetalTargetKeyDown"
+                             AutomationProperties.Name="{loc:Text 'Destination NTFS drive or network share'}"/>
+                    <Button Grid.Column="1" Content="{loc:Text 'Choose drive…'}" helpers:ButtonIcon.Glyph="&#xE838;"
+                            Click="OnBrowseBareMetalTarget" Padding="12,7" Margin="8,0,0,0"/>
+                </Grid>
+
+                <TextBlock x:Name="BareMetalValidationText" Style="{StaticResource HintStyle}" Margin="0,6,0,8"/>
+
+                <StackPanel x:Name="BareMetalExtraVolumesSection" Margin="0,0,0,10" Visibility="Collapsed">
+                    <TextBlock Text="{loc:Text 'Additional data volumes to include (EFI &amp; Windows boot drive are always included)'}"
+                               FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4"/>
+                    <ItemsControl x:Name="BareMetalExtraVolumesList">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Content="{Binding Label}" Tag="{Binding DriveLetter}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                          Checked="OnBareMetalExtraVolumeToggled" Unchecked="OnBareMetalExtraVolumeToggled"
+                                          Margin="0,0,16,4"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <Border x:Name="BareMetalProgressPanel" Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+                        BorderBrush="{DynamicResource SystemControlElevationBorderBrush}" BorderThickness="1"
+                        CornerRadius="8" Padding="12,10" Margin="0,0,0,10" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock x:Name="BareMetalStageHeadlineText" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                        <ProgressBar x:Name="BareMetalProgressBar" Minimum="0" Maximum="100" Height="7" Margin="0,0,0,6"/>
+                        <TextBlock x:Name="BareMetalDetailLineText" Style="{StaticResource HintStyle}"/>
+                    </StackPanel>
+                </Border>
+
+                <WrapPanel VerticalAlignment="Center">
+                    <Button x:Name="StartBareMetalButton" Content="{loc:Text 'Start bare-metal image…'}" helpers:ButtonIcon.Glyph="&#xEDA2;"
+                            Style="{StaticResource AccentButtonStyle}" Click="OnStartBareMetal" Padding="14,7" Margin="0,0,8,6"/>
+                    <Button x:Name="CancelBareMetalButton" Content="{loc:Text 'Cancel image'}" helpers:ButtonIcon.Glyph="&#xE711;"
+                            Click="OnCancelBareMetal" Padding="12,7" Margin="0,0,8,6" Visibility="Collapsed"/>
+                    <Button x:Name="CreateRecoveryUsbButton" Content="{loc:Text 'Create Recovery USB…'}" helpers:ButtonIcon.Glyph="&#xE88E;"
+                            Click="OnCreateRecoveryUsb" Padding="12,7" Margin="0,0,12,6"/>
+                </WrapPanel>
+
+                <TextBlock x:Name="BareMetalLastRunText" Style="{StaticResource HintStyle}" Margin="0,4,0,0"/>
+            </StackPanel>
+        </Border>
+
         <!-- Card 4: Protected Folders & Smart Pause / Exclusions -->
         <Border Style="{StaticResource CardStyle}">
             <StackPanel>

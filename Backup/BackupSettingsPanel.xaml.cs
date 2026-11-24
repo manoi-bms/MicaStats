@@ -35,8 +35,16 @@ public partial class BackupSettingsPanel : UserControl
     private static readonly SolidColorBrush RedBrush = FrozenBrush(0xFF, 0xFF, 0x7A, 0x7A);
 
     private BackupService? _service;
+    private BareMetalBackupService? _bareMetal;
     private AppConfig? _config;
     private bool _loading;
+
+    public sealed class ExtraVolumeChoice
+    {
+        public required string DriveLetter { get; init; }
+        public required string Label { get; init; }
+        public bool IsSelected { get; set; }
+    }
 
     public sealed record RunRow(
         string Headline,
@@ -52,10 +60,11 @@ public partial class BackupSettingsPanel : UserControl
         Unloaded += (_, _) => Detach();
     }
 
-    public void Load(BackupService? service, AppConfig config)
+    public void Load(BackupService? service, AppConfig config, BareMetalBackupService? bareMetal = null)
     {
         Detach();
         _service = service;
+        _bareMetal = bareMetal ?? App.BareMetal;
         _config = config;
         _loading = true;
         try
@@ -83,6 +92,9 @@ public partial class BackupSettingsPanel : UserControl
             S3AccessKeyBox.Text = config.BackupS3AccessKeyId;
             RefreshS3SecretState();
 
+            BareMetalTargetBox.Text = config.BareMetalTarget;
+            RebuildBareMetalVolumeChoices();
+
             if (_service != null)
             {
                 ThroughputGraph.Series = _service.SourceThroughputMbSeries;
@@ -96,6 +108,8 @@ public partial class BackupSettingsPanel : UserControl
 
         if (_service != null)
             _service.Changed += OnServiceChanged;
+        if (_bareMetal != null)
+            _bareMetal.Changed += OnServiceChanged;
 
         Refresh();
     }
@@ -104,7 +118,10 @@ public partial class BackupSettingsPanel : UserControl
     {
         if (_service != null)
             _service.Changed -= OnServiceChanged;
+        if (_bareMetal != null)
+            _bareMetal.Changed -= OnServiceChanged;
         _service = null;
+        _bareMetal = null;
     }
 
     private void OnServiceChanged()
@@ -192,6 +209,7 @@ public partial class BackupSettingsPanel : UserControl
             RotatePassphrasePanel.Visibility = Visibility.Collapsed;
 
         RefreshProgressInspector(progress);
+        RefreshBareMetalSection();
         RefreshRecentRuns();
     }
 
@@ -763,6 +781,184 @@ public partial class BackupSettingsPanel : UserControl
             .Split([',', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    private void RebuildBareMetalVolumeChoices()
+    {
+        if (_config == null) return;
+        var bm = _bareMetal ?? new BareMetalBackupService();
+        var selectable = bm.GetSelectableExtraVolumes(_config.BareMetalTarget);
+        var selectedSet = new HashSet<string>(_config.BareMetalExtraVolumes, StringComparer.OrdinalIgnoreCase);
+
+        var choices = selectable.Select(v =>
+        {
+            string name = string.IsNullOrWhiteSpace(v.VolumeLabel) ? v.DriveLetter : $"{v.DriveLetter} ({v.VolumeLabel})";
+            string fs = string.IsNullOrWhiteSpace(v.FileSystem) ? "" : $"{v.FileSystem} · ";
+            return new ExtraVolumeChoice
+            {
+                DriveLetter = v.DriveLetter,
+                Label = $"{name} — {fs}{FormatBytes(v.UsedBytes)}",
+                IsSelected = selectedSet.Contains(v.DriveLetter),
+            };
+        }).ToList();
+
+        BareMetalExtraVolumesList.ItemsSource = choices;
+        BareMetalExtraVolumesSection.Visibility = choices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RefreshBareMetalSection()
+    {
+        if (_config == null) return;
+        var bm = _bareMetal;
+        var validation = bm != null
+            ? bm.ValidateTarget(_config.BareMetalTarget, _config.BareMetalExtraVolumes)
+            : BareMetalValidator.Validate(_config.BareMetalTarget, _config.BareMetalExtraVolumes);
+
+        BareMetalValidationText.Text = validation.Message;
+        BareMetalValidationText.Foreground = !validation.IsValid
+            ? (validation.Error == BareMetalValidationError.EmptyTarget ? GrayStatusBrush() : RedBrush)
+            : (validation.HasSpaceWarning ? AmberBrush : GreenBrush);
+
+        BareMetalStatusSnapshot status = bm?.CurrentStatus ?? BareMetalStatusSnapshot.Idle;
+        bool active = status.IsActive;
+
+        StartBareMetalButton.IsEnabled = !active && validation.IsValid;
+        CancelBareMetalButton.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+
+        if (status.Stage != BareMetalStage.Idle)
+        {
+            BareMetalProgressPanel.Visibility = Visibility.Visible;
+            BareMetalProgressBar.Value = status.Percent;
+            BareMetalStageHeadlineText.Text = status.Stage switch
+            {
+                BareMetalStage.RequestingElevation => UiText.Tr("Requesting Administrator permission (UAC)…"),
+                BareMetalStage.CreatingShadowCopy => UiText.Tr("Creating Volume Shadow Copy (VSS)…"),
+                BareMetalStage.ImagingVolumes => UiText.Format("Bare-metal image ({0}) — {1:0}%",
+                    string.IsNullOrEmpty(status.CurrentVolume) ? "OS" : status.CurrentVolume, status.Percent),
+                BareMetalStage.Verifying => UiText.Tr("Verifying bare-metal image…"),
+                BareMetalStage.Cancelling => UiText.Tr("Stopping bare-metal image…"),
+                BareMetalStage.Completed => UiText.Tr("Last backup completed"),
+                BareMetalStage.Cancelled => UiText.Tr("Bare-metal backup cancelled."),
+                BareMetalStage.Failed => UiText.Tr("Backup failed"),
+                _ => string.Empty,
+            };
+            BareMetalDetailLineText.Text = status.DetailLine;
+        }
+        else
+        {
+            BareMetalProgressPanel.Visibility = Visibility.Collapsed;
+        }
+
+        var latestRun = bm?.RecentRuns.FirstOrDefault();
+        if (latestRun != null)
+        {
+            string stamp = latestRun.FinishedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            BareMetalLastRunText.Text = UiText.Format("Last bare-metal image: {0} → {1} ({2})",
+                stamp, latestRun.Target, UiText.Tr(latestRun.Status));
+        }
+        else if (validation.IsValid && bm?.DriveProbe.TryInspectExistingImage(validation.NormalizedTarget) is { } existing)
+        {
+            string stamp = existing.LastModifiedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            BareMetalLastRunText.Text = UiText.Format("Existing WindowsImageBackup detected on {0} (updated {1})",
+                existing.ImageFolderPath, stamp);
+        }
+        else
+        {
+            BareMetalLastRunText.Text = UiText.Tr("No bare-metal system image recorded yet.");
+        }
+    }
+
+    private Brush GrayStatusBrush() => TryFindResource("SystemControlPageTextBaseMediumBrush") as Brush ?? IdlePillBorder;
+
+    private void CommitBareMetalTarget()
+    {
+        if (_loading || _config == null) return;
+        string raw = BareMetalTargetBox.Text.Trim();
+        if (BareMetalValidator.TryNormalizeTarget(raw, out string norm, out _))
+        {
+            _config.BareMetalTarget = norm;
+            if (!BareMetalTargetBox.IsKeyboardFocusWithin)
+                BareMetalTargetBox.Text = norm;
+        }
+        else
+        {
+            _config.BareMetalTarget = raw;
+        }
+
+        // Ensure target drive is removed from extra source volumes if selected earlier.
+        if (BareMetalValidator.TryNormalizeTarget(_config.BareMetalTarget, out string normDrive, out bool isUnc) && !isUnc)
+        {
+            _config.BareMetalExtraVolumes = _config.BareMetalExtraVolumes
+                .Where(v => !string.Equals(v, normDrive, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        RebuildBareMetalVolumeChoices();
+        RefreshBareMetalSection();
+    }
+
+    private void OnBareMetalTargetCommitted(object sender, RoutedEventArgs e) => CommitBareMetalTarget();
+
+    private void OnBareMetalTargetKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        CommitBareMetalTarget();
+        e.Handled = true;
+    }
+
+    private void OnBrowseBareMetalTarget(object sender, RoutedEventArgs e)
+    {
+        if (_config == null) return;
+        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = UiText.Tr("Choose a target drive or network folder for the Windows bare-metal system image"),
+            UseDescriptionForTitle = true,
+        };
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK || string.IsNullOrWhiteSpace(dialog.SelectedPath))
+            return;
+
+        BareMetalTargetBox.Text = dialog.SelectedPath;
+        CommitBareMetalTarget();
+    }
+
+    private void OnBareMetalExtraVolumeToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading || _config == null) return;
+        if (BareMetalExtraVolumesList.ItemsSource is IEnumerable<ExtraVolumeChoice> choices)
+        {
+            _config.BareMetalExtraVolumes = choices
+                .Where(c => c.IsSelected)
+                .Select(c => c.DriveLetter)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            RefreshBareMetalSection();
+        }
+    }
+
+    private async void OnStartBareMetal(object sender, RoutedEventArgs e)
+    {
+        if (_config == null) return;
+        CommitBareMetalTarget();
+        var bm = _bareMetal ??= new BareMetalBackupService();
+        bm.Changed -= OnServiceChanged;
+        bm.Changed += OnServiceChanged;
+        await bm.StartBareMetalBackupAsync(_config.BareMetalTarget, _config.BareMetalExtraVolumes);
+        RefreshBareMetalSection();
+    }
+
+    private void OnCancelBareMetal(object sender, RoutedEventArgs e)
+    {
+        _bareMetal?.CancelCurrentRun();
+        RefreshBareMetalSection();
+    }
+
+    private void OnCreateRecoveryUsb(object sender, RoutedEventArgs e)
+    {
+        if (!BareMetalBackupService.LaunchWindowsRecoveryDriveCreator(out string? err) && !string.IsNullOrEmpty(err))
+        {
+            BareMetalLastRunText.Text = err;
+            BareMetalLastRunText.Foreground = RedBrush;
+        }
     }
 
     internal static string FormatBytes(long bytes)

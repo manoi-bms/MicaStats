@@ -818,6 +818,8 @@ namespace Kil0bitSystemMonitor.Models
         private string _backupS3Region = "auto";
         private string _backupS3Prefix = "micavault";
         private string _backupS3AccessKeyId = "";
+        private string _bareMetalTarget = "";
+        private System.Collections.Generic.List<string> _bareMetalExtraVolumes = new();
         private bool _aiBackupInAsk;
         private bool _aiBackupInMcp;
 
@@ -849,6 +851,12 @@ namespace Kil0bitSystemMonitor.Models
         public string BackupS3Region { get => _backupS3Region; set => Set(ref _backupS3Region, string.IsNullOrWhiteSpace(value) ? "auto" : value.Trim()); }
         public string BackupS3Prefix { get => _backupS3Prefix; set => Set(ref _backupS3Prefix, (value ?? "").Trim()); }
         public string BackupS3AccessKeyId { get => _backupS3AccessKeyId; set => Set(ref _backupS3AccessKeyId, (value ?? "").Trim()); }
+        public string BareMetalTarget { get => _bareMetalTarget; set => Set(ref _bareMetalTarget, (value ?? "").Trim()); }
+        public System.Collections.Generic.List<string> BareMetalExtraVolumes
+        {
+            get => _bareMetalExtraVolumes;
+            set => Set(ref _bareMetalExtraVolumes, value ?? new());
+        }
         public bool AiBackupInAsk { get => _aiBackupInAsk; set => Set(ref _aiBackupInAsk, value); }
         public bool AiBackupInMcp { get => _aiBackupInMcp; set => Set(ref _aiBackupInMcp, value); }
         public string StackChanDeviceAddress { get => _stackChanDeviceAddress; set => Set(ref _stackChanDeviceAddress, (value ?? "").Trim()); }

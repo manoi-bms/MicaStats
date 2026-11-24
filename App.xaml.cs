@@ -162,6 +162,15 @@ namespace Kil0bitSystemMonitor
                 return;
             }
 
+            // MicaStats.exe --baremetal-helper: elevated one-shot Windows block-level system image runner.
+            // Runs before base.OnStartup and the single-instance mutex so the elevated helper initializes
+            // no windows, tray icon, config, or network listeners — it invokes System32\wbadmin.exe and exits.
+            if (Kil0bitSystemMonitor.Services.Backup.BareMetalHelperArguments.TryParse(e.Args, out var bareMetalReq) && bareMetalReq != null)
+            {
+                System.Environment.Exit(Kil0bitSystemMonitor.Services.Backup.BareMetalBackupService.RunElevatedHelper(bareMetalReq));
+                return;
+            }
+
             base.OnStartup(e);
 
             // Legacy code pages (cp874 on Thai Windows) for MicaPad, before anything reads a file.

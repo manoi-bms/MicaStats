@@ -166,3 +166,6 @@ Optional zero-knowledge 3-2-1 replication of Time Machine's pre-encrypted packfi
 
 **Recovery Kit**
 A printable, self-contained HTML sheet listing a backup vault's identifier, cryptographic parameters, optional S3 cloud coordinates, and new-PC recovery steps, with a blank handwritten passphrase box so plaintext credentials are never written to disk.
+
+**Bare-metal system image**
+A bootable, block-level Windows system and disk backup (`WindowsImageBackup/*.vhdx`, including EFI, Windows boot volume, recovery partitions, and optional additional volumes) created via elevated `wbadmin` + Volume Shadow Copy and restorable onto a blank replacement disk from a Windows 11 Recovery USB (`System Image Recovery`).

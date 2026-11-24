@@ -11,7 +11,7 @@
     WindowStartupLocation="CenterScreen"
     Background="#0E0E13"
     Foreground="#E9EDEDF2"
-    FontFamily="Segoe UI Variable Text, Segoe UI"
+    FontFamily="Tahoma"
     ui:ThemeManager.RequestedTheme="Dark"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"

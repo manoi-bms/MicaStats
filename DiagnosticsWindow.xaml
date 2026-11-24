@@ -13,7 +13,7 @@
     WindowStartupLocation="CenterScreen"
     Background="#0E0E13"
     Foreground="#E9EDEDF2"
-    FontFamily="Segoe UI Variable Text, Segoe UI"
+    FontFamily="Tahoma"
     ui:ThemeManager.RequestedTheme="Dark"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
@@ -43,7 +43,7 @@
             <Setter Property="FontSize" Value="10.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="#8CE9EDF2" />
-            <Setter Property="FontFamily" Value="Segoe UI Variable Small, Segoe UI Variable Text, Segoe UI" />
+            <Setter Property="FontFamily" Value="Tahoma" />
         </Style>
 
         <Style x:Key="SubLabel" TargetType="TextBlock">
@@ -213,7 +213,7 @@
                 <StackPanel>
                     <TextBlock x:Name="LiveRecorderText" Text="—" FontSize="21" FontWeight="SemiBold"
                                Foreground="#F2FFFFFF"
-                               FontFamily="Segoe UI Variable Display, Segoe UI Variable Text, Segoe UI" />
+                               FontFamily="Tahoma" />
                     <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
                         <TextBlock Style="{StaticResource StripIcon}" Text="{x:Static hlp:UiGlyphs.Stopwatch}" />
                         <TextBlock Style="{StaticResource SubLabel}" Text="{loc:Text 'ROLLING WINDOW'}" VerticalAlignment="Center" />
@@ -223,7 +223,7 @@
                     <TextBlock x:Name="LiveBusiestText" Text="—" FontSize="15" FontWeight="SemiBold"
                                Foreground="{StaticResource DataCyan}" HorizontalAlignment="Right"
                                TextTrimming="CharacterEllipsis" MaxWidth="290"
-                               FontFamily="Segoe UI Variable Display, Segoe UI Variable Text, Segoe UI" />
+                               FontFamily="Tahoma" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,1,0,0">
                         <TextBlock Style="{StaticResource StripIcon}" Text="{x:Static hlp:UiGlyphs.Processes}" />
                         <TextBlock Style="{StaticResource SubLabel}" Text="{loc:Text 'BUSIEST RIGHT NOW'}" VerticalAlignment="Center" />
@@ -272,7 +272,7 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource TabIcon}" Text="{x:Static hlp:UiGlyphs.Stopwatch}" />
                         <TextBlock Text="{loc:Text 'Slowdowns'}" FontSize="10.5" FontWeight="SemiBold"
-                                   FontFamily="Segoe UI Variable Small, Segoe UI Variable Text, Segoe UI"
+                                   FontFamily="Tahoma"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                 </TabItem.Header>
@@ -389,7 +389,7 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource TabIcon}" Text="{x:Static hlp:UiGlyphs.Boot}" />
                         <TextBlock Text="{loc:Text 'Boot'}" FontSize="10.5" FontWeight="SemiBold"
-                                   FontFamily="Segoe UI Variable Small, Segoe UI Variable Text, Segoe UI"
+                                   FontFamily="Tahoma"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                 </TabItem.Header>
@@ -471,7 +471,7 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource TabIcon}" Text="{x:Static hlp:UiGlyphs.Battery}" />
                         <TextBlock Text="{loc:Text 'Battery'}" FontSize="10.5" FontWeight="SemiBold"
-                                   FontFamily="Segoe UI Variable Small, Segoe UI Variable Text, Segoe UI"
+                                   FontFamily="Tahoma"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                 </TabItem.Header>
@@ -491,7 +491,7 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource TabIcon}" Text="{x:Static hlp:UiGlyphs.Alert}" />
                         <TextBlock Text="{loc:Text 'Alerts'}" FontSize="10.5" FontWeight="SemiBold"
-                                   FontFamily="Segoe UI Variable Small, Segoe UI Variable Text, Segoe UI"
+                                   FontFamily="Tahoma"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                 </TabItem.Header>

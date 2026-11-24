@@ -54,6 +54,8 @@ namespace Kil0bitSystemMonitor.Services
             catch { }
 
             Config = LoadConfig();
+            if (MigrateLoadedConfig(Config))
+                SaveConfig();
 
             // Ensure the Windows Run key matches the loaded config unconditionally.
             StartupService.SetStartup(Config.LaunchOnStartup);
@@ -109,6 +111,23 @@ namespace Kil0bitSystemMonitor.Services
             {
                 return null;
             }
+        }
+
+        internal static bool MigrateLoadedConfig(AppConfig config)
+        {
+            bool changed = false;
+            if (config.ConfigVersion < 2)
+            {
+                if (string.IsNullOrWhiteSpace(config.FontFamily) ||
+                    string.Equals(config.FontFamily, "Segoe UI", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(config.FontFamily, "Default", StringComparison.OrdinalIgnoreCase))
+                {
+                    config.FontFamily = "Tahoma";
+                }
+                config.ConfigVersion = AppConfig.CurrentVersion;
+                changed = true;
+            }
+            return changed;
         }
 
         /// <summary>

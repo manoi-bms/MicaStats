@@ -10,7 +10,7 @@
     WindowStartupLocation="CenterScreen"
     Background="{DynamicResource Ask.Background}"
     Foreground="{DynamicResource Ask.Ink}"
-    FontFamily="Segoe UI Variable Text, Segoe UI"
+    FontFamily="Tahoma"
     FontSize="14"
     ui:ThemeManager.RequestedTheme="Dark"
     UseLayoutRounding="True"

@@ -10,7 +10,7 @@
     WindowStartupLocation="CenterScreen"
     Background="#0E0E13"
     Foreground="#E9EDEDF2"
-    FontFamily="Segoe UI Variable Text, Segoe UI"
+    FontFamily="Tahoma"
     ui:ThemeManager.RequestedTheme="Dark"
     UseLayoutRounding="True"
     TextOptions.TextFormattingMode="Display">
@@ -475,7 +475,7 @@
                                  CaretBrush="White"
                                  Padding="9,8"
                                  FontSize="12.5"
-                                 FontFamily="Segoe UI Variable Text, Segoe UI"
+                                 FontFamily="Tahoma"
                                  TextChanged="OnOcrResultTextChanged"
                                  AutomationProperties.Name="{loc:Text 'Extracted text'}" />
                         <TextBlock x:Name="OcrEmptyText"

@@ -6,7 +6,7 @@
         xmlns:local="clr-namespace:Kil0bitSystemMonitor.Conference"
         Title="{loc:Text 'Meeting Assistant — MicaStats'}" Width="1180" Height="820" MinWidth="780" MinHeight="600"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource Ask.Background}"
-        Foreground="{DynamicResource Ask.Ink}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
+        Foreground="{DynamicResource Ask.Ink}" FontFamily="Tahoma" FontSize="14"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
         <ResourceDictionary>

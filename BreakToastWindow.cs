@@ -74,7 +74,7 @@ namespace Kil0bitSystemMonitor
                 Text = UiText.Tr("StackChan"),
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
-                FontFamily = new FontFamily("Segoe UI Variable Small, Segoe UI"),
+                FontFamily = new FontFamily("Tahoma"),
                 Foreground = new SolidColorBrush(Mint),
                 VerticalAlignment = VerticalAlignment.Center,
             });
@@ -84,7 +84,7 @@ namespace Kil0bitSystemMonitor
                 Text = UiText.Tr("Time for a break"),
                 FontSize = 15,
                 FontWeight = FontWeights.SemiBold,
-                FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"),
+                FontFamily = new FontFamily("Tahoma"),
                 Foreground = new SolidColorBrush(Color.FromRgb(0xF2, 0xFF, 0xFF)),
             });
             stack.Children.Add(new TextBlock

@@ -6,7 +6,7 @@
     Width="360" MaxWidth="360" MinWidth="220"
     Background="{DynamicResource Pad.Popup}"
     Foreground="{DynamicResource Pad.WindowText}"
-    FontFamily="Segoe UI Variable Text, Segoe UI"
+    FontFamily="Tahoma"
     PreviewKeyDown="OnPreviewKeyDown">
 
     <UserControl.Resources>

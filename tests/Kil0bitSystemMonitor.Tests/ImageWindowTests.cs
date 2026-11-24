@@ -89,7 +89,7 @@ namespace Kil0bitSystemMonitor.Tests
 
             Assert.Contains("x:Name=\"PadReadingFontToggle\"", xaml);
             UiMarkup.Localized(markup, "Text", "Reading font");
-            UiMarkup.Localized(markup, "Text", "Prose in Markdown notes uses Segoe UI; code and tables stay in the editor font.");
+            UiMarkup.Localized(markup, "Text", "Prose in Markdown notes uses Tahoma; code and tables stay in the editor font.");
             Assert.Contains("x:Name=\"PadWebImagesToggle\"", xaml);
             UiMarkup.Localized(markup, "Text", "Load images from the web");
             UiMarkup.Localized(markup, "Text", "Images with an http or https address are downloaded when the note is shown. Off: only images on this PC are shown.");

@@ -221,7 +221,7 @@ namespace Kil0bitSystemMonitor.Controls
                 text,
                 CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight,
-                new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"),
+                new Typeface(new FontFamily("Tahoma"),
                     FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
                 Math.Max(6, size),
                 brush,

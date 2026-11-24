@@ -13,7 +13,7 @@
     WindowStartupLocation="CenterScreen"
     Background="{DynamicResource Pad.Background}"
     Foreground="{DynamicResource Pad.WindowText}"
-    FontFamily="Segoe UI Variable Text, Segoe UI"
+    FontFamily="Tahoma"
     ui:ThemeManager.RequestedTheme="Dark"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"

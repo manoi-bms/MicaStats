@@ -78,7 +78,7 @@ namespace Kil0bitSystemMonitor.Pad
                 Focusable = false,
                 Cursor = Cursors.Arrow,
                 Template = BoxTemplate(),
-                FontFamily = SystemFonts.MessageFontFamily,
+                FontFamily = new FontFamily("Tahoma"),
                 FontSize = 12,
                 Padding = new Thickness(8, 2, 8, 2),
                 BorderThickness = new Thickness(1),

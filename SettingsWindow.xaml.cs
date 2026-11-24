@@ -271,7 +271,7 @@ namespace Kil0bitSystemMonitor
                     _config.Config.AccentColorHex = "#FFFFFF";
                     _config.Config.LabelColorHex = "#00CCFF";
                     _config.Config.BackgroundColorHex = "#B4141414";
-                    _config.Config.FontFamily = "Segoe UI";
+                    _config.Config.FontFamily = "Tahoma";
                     _config.Config.IsTextBold = true;
                     break;
             }
@@ -283,7 +283,7 @@ namespace Kil0bitSystemMonitor
         {
             var c = _config.Config;
             c.DisplayStyle = "Text";
-            c.FontFamily = "Segoe UI";
+            c.FontFamily = "Tahoma";
             c.AccentColorHex = "#FFFFFF";
             c.LabelColorHex = "#00CCFF";
             c.BackgroundColorHex = "#B4141414";
@@ -343,7 +343,7 @@ namespace Kil0bitSystemMonitor
             c.SelectedDisks = "All";
             
             c.DisplayStyle = "Text";
-            c.FontFamily = "Segoe UI";
+            c.FontFamily = "Tahoma";
             c.AccentColorHex = "#FFFFFF";
             c.LabelColorHex = "#00CCFF";
             c.BackgroundColorHex = "#B4141414";

@@ -12,6 +12,16 @@
                 <ui:XamlControlsResources />
             </ResourceDictionary.MergedDictionaries>
 
+            <FontFamily x:Key="ContentControlThemeFontFamily">Tahoma</FontFamily>
+            <FontFamily x:Key="PivotHeaderItemFontFamily">Tahoma</FontFamily>
+
+            <Style TargetType="Window">
+                <Setter Property="FontFamily" Value="Tahoma" />
+            </Style>
+            <Style TargetType="Page">
+                <Setter Property="FontFamily" Value="Tahoma" />
+            </Style>
+
             <helpers:BoolToVisibilityConverter x:Key="BoolToVis" />
             <helpers:StringFormatConverter x:Key="StringFormatConverter" />
         </ResourceDictionary>

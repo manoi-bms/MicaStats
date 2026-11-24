@@ -160,6 +160,8 @@
   "Programs such as Claude Code, connected through MCP, get two read-only tools: search_notes and get_note.": "โปรแกรมอย่าง Claude Code ที่เชื่อมต่อผ่าน MCP จะได้รับเครื่องมือแบบอ่านอย่างเดียวสองรายการ ได้แก่ search_notes และ get_note",
   "Project Links": "ลิงก์โครงการ",
   "Prose in Markdown notes uses Segoe UI; code and tables stay in the editor font.": "ข้อความทั่วไปในโน้ต Markdown ใช้ Segoe UI ส่วนโค้ดและตารางยังคงใช้แบบอักษรของตัวแก้ไข",
+  "Prose in Markdown notes uses Tahoma; code and tables stay in the editor font.": "ข้อความทั่วไปในโน้ต Markdown ใช้ Tahoma ส่วนโค้ดและตารางยังคงใช้แบบอักษรของตัวแก้ไข",
+  "Tahoma": "Tahoma",
   "Quit Application": "ออกจากแอป",
   "Qwen profile · Single service or dual comparison · model Qwen/Qwen3-ASR-1.7B": "โปรไฟล์ Qwen · ใช้บริการเดียวหรือเปรียบเทียบสองบริการ · โมเดล Qwen/Qwen3-ASR-1.7B",
   "Transcription mode": "โหมดถอดเสียง",

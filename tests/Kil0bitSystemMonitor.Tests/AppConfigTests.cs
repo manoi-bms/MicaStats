@@ -244,6 +244,20 @@ namespace Kil0bitSystemMonitor.Tests
         {
             var c = new AppConfig();
             Assert.Equal(AppConfig.CurrentVersion, c.ConfigVersion);
+            Assert.Equal("Tahoma", c.FontFamily);
+        }
+
+        [Fact]
+        public void V1_configs_on_default_segoe_ui_migrate_to_tahoma_while_custom_fonts_stay()
+        {
+            var v1Default = new AppConfig { ConfigVersion = 1, FontFamily = "Segoe UI" };
+            Assert.True(Kil0bitSystemMonitor.Services.ConfigService.MigrateLoadedConfig(v1Default));
+            Assert.Equal("Tahoma", v1Default.FontFamily);
+            Assert.Equal(AppConfig.CurrentVersion, v1Default.ConfigVersion);
+
+            var v1Custom = new AppConfig { ConfigVersion = 1, FontFamily = "Consolas" };
+            Assert.True(Kil0bitSystemMonitor.Services.ConfigService.MigrateLoadedConfig(v1Custom));
+            Assert.Equal("Consolas", v1Custom.FontFamily);
         }
 
         [Fact]

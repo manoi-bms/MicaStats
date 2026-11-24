@@ -778,7 +778,7 @@ namespace Kil0bitSystemMonitor
             float textScale = (float)_config.Config.ScaleFactor;
             bool pods = _config.Config.ShowPods;
             string fontName = _config.Config.FontFamily;
-            bool defaultFont = string.IsNullOrEmpty(fontName) || fontName == "Default" || fontName == "Segoe UI";
+            bool defaultFont = string.IsNullOrEmpty(fontName) || fontName == "Default" || fontName == "Tahoma";
             if (defaultFont) { DetectDefaultFonts(); fontName = _defaultValueFont!; }
             System.Drawing.FontStyle style = _config.Config.IsTextBold ? System.Drawing.FontStyle.Bold : System.Drawing.FontStyle.Regular;
             Font font = GetCachedFont(fontName, 8.5f * textScale, style);
@@ -940,7 +940,7 @@ namespace Kil0bitSystemMonitor
             float textScale = (float)_config.Config.ScaleFactor;
             bool pods = _config.Config.ShowPods;
             string fontName = _config.Config.FontFamily;
-            bool defaultFont = string.IsNullOrEmpty(fontName) || fontName == "Default" || fontName == "Segoe UI";
+            bool defaultFont = string.IsNullOrEmpty(fontName) || fontName == "Default" || fontName == "Tahoma";
             if (defaultFont) { DetectDefaultFonts(); fontName = _defaultValueFont!; }
             var valueStyle = _config.Config.IsTextBold ? System.Drawing.FontStyle.Bold : System.Drawing.FontStyle.Regular;
 
@@ -1572,30 +1572,13 @@ namespace Kil0bitSystemMonitor
         private void RenderBackground(Graphics g, int w, int h, float s) { if (!_config.Config.ShowBackground || _cachedBgBrush == null) return; using (var p = CreateRoundedRectPath(0, 0, w, h, (int)(12 * s))) g.FillPath(_cachedBgBrush, p); }
         private void RenderHoverEffect(Graphics g, int w, int h, float s) { if (!_isHovered || _cachedHoverBrush == null || _cachedHoverPen == null) return; using (var p = CreateRoundedRectPath(0, 0, w - 1, h - 1, (int)(12 * s))) { g.FillPath(_cachedHoverBrush, p); g.DrawPath(_cachedHoverPen, p); } }
         private GraphicsPath CreateRoundedRectPath(int x, int y, int w, int h, int r) { GraphicsPath p = new GraphicsPath(); if (r <= 0) { p.AddRectangle(new Rectangle(x, y, w, h)); return p; } p.AddArc(x, y, r, r, 180, 90); p.AddArc(x + w - r, y, r, r, 270, 90); p.AddArc(x + w - r, y + h - r, r, r, 0, 90); p.AddArc(x, y + h - r, r, r, 90, 90); p.CloseFigure(); return p; }
-        // Windows 11's Segoe UI Variable renders noticeably better at taskbar sizes than
-        // classic Segoe UI — "Text" is drawn for body sizes, "Small" for the sub-9pt labels
-        // (higher x-height, opened counters). Detected once per process; classic Segoe UI
-        // stands in when the variable family is absent, and an explicit user font choice
-        // always wins.
         private static string? _defaultValueFont;
         private static string? _defaultLabelFont;
         private static void DetectDefaultFonts()
         {
             if (_defaultValueFont != null) return;
-            string value = "Segoe UI", label = "Segoe UI";
-            try
-            {
-                using var installed = new System.Drawing.Text.InstalledFontCollection();
-                foreach (var family in installed.Families)
-                {
-                    if (family.Name == "Segoe UI Variable Text") value = family.Name;
-                    else if (family.Name == "Segoe UI Variable Small") label = family.Name;
-                }
-                if (label == "Segoe UI" && value != "Segoe UI") label = value;
-            }
-            catch { /* fonts not enumerable: classic Segoe UI stands */ }
-            _defaultValueFont = value;
-            _defaultLabelFont = label;
+            _defaultValueFont = "Tahoma";
+            _defaultLabelFont = "Tahoma";
         }
 
         private Font GetCachedFont(string f, float s, System.Drawing.FontStyle st) { string k = $"{f}_{s}_{st}"; if (!_fontCache.TryGetValue(k, out var font)) { font = new Font(f, s, st); _fontCache[k] = font; } return font; }

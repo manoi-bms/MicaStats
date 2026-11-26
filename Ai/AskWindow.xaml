@@ -10,7 +10,7 @@
     WindowStartupLocation="CenterScreen"
     Background="{DynamicResource Ask.Background}"
     Foreground="{DynamicResource Ask.Ink}"
-    FontFamily="Tahoma"
+    FontFamily="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI"
     FontSize="14"
     ui:ThemeManager.RequestedTheme="Dark"
     UseLayoutRounding="True"

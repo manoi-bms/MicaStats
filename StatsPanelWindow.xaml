@@ -17,7 +17,7 @@
     ShowActivated="True"
     Background="Transparent"
     Foreground="#E9EDEDF2"
-    FontFamily="Tahoma"
+    FontFamily="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI"
     ui:ThemeManager.RequestedTheme="Dark"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
@@ -54,7 +54,7 @@
             <Setter Property="FontSize" Value="10.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="#8CE9EDF2" />
-            <Setter Property="FontFamily" Value="Tahoma" />
+            <Setter Property="FontFamily" Value="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI" />
         </Style>
 
         <!-- The live value on a card's title row. -->
@@ -62,7 +62,7 @@
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="{StaticResource DataCyan}" />
-            <Setter Property="FontFamily" Value="Tahoma" />
+            <Setter Property="FontFamily" Value="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI" />
         </Style>
 
         <Style x:Key="SubLabel" TargetType="TextBlock">
@@ -117,7 +117,7 @@
             <Setter Property="FontSize" Value="17" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="#F2FFFFFF" />
-            <Setter Property="FontFamily" Value="Tahoma" />
+            <Setter Property="FontFamily" Value="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI" />
         </Style>
 
         <!-- Footer quick-action pill, the iStat "open the system tool" buttons. -->
@@ -455,7 +455,7 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{Binding BatteryValueText}" FontSize="30" FontWeight="SemiBold"
                                        Foreground="#F2FFFFFF" VerticalAlignment="Center"
-                                       FontFamily="Tahoma" />
+                                       FontFamily="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI" />
                             <StackPanel Margin="14,2,0,0" VerticalAlignment="Center">
                                 <TextBlock Style="{StaticResource SubLabel}" Text="{Binding BatteryRemainingText}" />
                                 <TextBlock Style="{StaticResource SubLabel}" Text="{Binding BatteryPowerText}" />

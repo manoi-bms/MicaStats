@@ -17,7 +17,7 @@
     Height="720" Width="1000"
     WindowStartupLocation="CenterScreen"
     Background="{DynamicResource SystemControlPageBackgroundAltHighBrush}"
-    FontFamily="Tahoma"
+    FontFamily="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI"
     xmlns:sys="clr-namespace:System;assembly=mscorlib"
     ui:WindowHelper.UseModernWindowStyle="True"
     ui:ThemeManager.RequestedTheme="Dark">
@@ -740,11 +740,12 @@
                                         
                                         <TextBlock Text="{loc:Text 'Font Family'}" FontWeight="SemiBold" FontSize="12" Opacity="0.7" Margin="0,0,0,8"/>
                                         <ComboBox SelectedValue="{Binding Config.FontFamily, Mode=TwoWay}" SelectedValuePath="Tag" HorizontalAlignment="Stretch" Margin="0,0,0,16">
-                                            <ComboBoxItem Tag="Tahoma" Content="{loc:Text 'Tahoma'}" />
                                             <ComboBoxItem Tag="Segoe UI" Content="{loc:Text 'Segoe UI'}" />
                                             <ComboBoxItem Tag="Segoe UI Variable Display" Content="{loc:Text 'Segoe UI Variable Display'}" />
+                                            <ComboBoxItem Tag="Sarabun" Content="{loc:Text 'Sarabun'}" />
                                             <ComboBoxItem Tag="Inter" Content="{loc:Text 'Inter'}" />
                                             <ComboBoxItem Tag="Roboto" Content="{loc:Text 'Roboto'}" />
+                                            <ComboBoxItem Tag="Tahoma" Content="{loc:Text 'Tahoma'}" />
                                             <ComboBoxItem Tag="Consolas" Content="{loc:Text 'Consolas'}" />
                                         </ComboBox>
 
@@ -1363,7 +1364,7 @@
                                 <ui:FontIcon Glyph="&#xE736;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,20,0" VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="{loc:Text 'Reading font'}" FontWeight="SemiBold" FontSize="15"/>
-                                    <TextBlock Text="{loc:Text 'Prose in Markdown notes uses Tahoma; code and tables stay in the editor font.'}" Opacity="0.6" FontSize="12.5" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{loc:Text 'Prose in Markdown notes uses Sarabun; code and tables stay in the editor font.'}" Opacity="0.6" FontSize="12.5" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <ui:ToggleSwitch Grid.Column="2" x:Name="PadReadingFontToggle" Toggled="OnPadToggled" VerticalAlignment="Center"/>
                             </Grid>

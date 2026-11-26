@@ -156,7 +156,7 @@ namespace Kil0bitSystemMonitor
                 Text = UiText.Tr("Phone & tablet display"),
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
-                FontFamily = new FontFamily("Tahoma"),
+                FontFamily = new FontFamily("Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI"),
                 Foreground = new SolidColorBrush(Cyan),
                 VerticalAlignment = VerticalAlignment.Center,
             });
@@ -168,7 +168,7 @@ namespace Kil0bitSystemMonitor
             Text = text,
             FontSize = 15,
             FontWeight = FontWeights.SemiBold,
-            FontFamily = new FontFamily("Tahoma"),
+            FontFamily = new FontFamily("Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI"),
             Foreground = new SolidColorBrush(Color.FromRgb(0xF2, 0xFF, 0xFF)),
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 300,

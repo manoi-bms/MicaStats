@@ -64,8 +64,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- Offline About illustration, packaged into the application assembly. -->
+        <!-- Offline About illustration and bundled Google Sarabun UI typeface (SIL OFL 1.1). -->
         <Resource Include="Assets\about-banner.png" />
+        <Resource Include="Assets\Fonts\*.ttf" />
     </ItemGroup>
 
     <ItemGroup>

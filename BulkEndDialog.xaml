@@ -11,7 +11,7 @@
     ResizeMode="CanResizeWithGrip"
     Background="#0E0E13"
     Foreground="#E9EDEDF2"
-    FontFamily="Tahoma"
+    FontFamily="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI"
     ui:ThemeManager.RequestedTheme="Dark"
     UseLayoutRounding="True">
     <!--

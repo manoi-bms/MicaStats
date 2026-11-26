@@ -1,0 +1,6 @@
+Sarabun typeface (Sarabun-Regular.ttf, Sarabun-SemiBold.ttf, Sarabun-Bold.ttf)
+Source: https://github.com/cadsondemak/Sarabun (Google Fonts)
+Copyright 2018 The Sarabun Project Authors (Cadson Demak)
+
+Licensed under the SIL Open Font License, Version 1.1 (OFL-1.1).
+https://openfontlicense.org

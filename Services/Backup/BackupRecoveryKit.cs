@@ -38,7 +38,7 @@ public static class BackupRecoveryKit
         sb.AppendLine("  <meta charset=\"utf-8\" />");
         sb.AppendLine("  <title>MicaStats Time Machine — Recovery Kit</title>");
         sb.AppendLine("  <style>");
-        sb.AppendLine("    body { font-family: Tahoma, 'Segoe UI', system-ui, sans-serif; color: #16181d; background: #f6f7f9; margin: 0; padding: 32px; line-height: 1.5; }");
+        sb.AppendLine("    body { font-family: 'Sarabun', Tahoma, 'Segoe UI', system-ui, sans-serif; color: #16181d; background: #f6f7f9; margin: 0; padding: 32px; line-height: 1.5; }");
         sb.AppendLine("    .sheet { max-width: 760px; margin: 0 auto; background: #ffffff; border: 1px solid #d8dde6; border-radius: 12px; padding: 32px 36px; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }");
         sb.AppendLine("    h1 { font-size: 22px; margin: 0 0 4px 0; color: #0f172a; }");
         sb.AppendLine("    .sub { color: #475569; font-size: 13.5px; margin-bottom: 22px; }");

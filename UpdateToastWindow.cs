@@ -90,7 +90,7 @@ namespace Kil0bitSystemMonitor
                 Text = UiText.Tr("Update available"),
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
-                FontFamily = new FontFamily("Tahoma"),
+                FontFamily = new FontFamily("Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI"),
                 Foreground = new SolidColorBrush(Color.FromRgb(0x3F, 0xD2, 0xE4)),
                 Margin = new Thickness(0, 0, 0, 4),
             });
@@ -100,7 +100,7 @@ namespace Kil0bitSystemMonitor
                 Text = $"MicaStats {release.TagName}",
                 FontSize = 15,
                 FontWeight = FontWeights.SemiBold,
-                FontFamily = new FontFamily("Tahoma"),
+                FontFamily = new FontFamily("Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI"),
                 Foreground = new SolidColorBrush(Color.FromRgb(0xF2, 0xFF, 0xFF)),
             });
 

@@ -12,7 +12,7 @@ namespace Kil0bitSystemMonitor.Ai
     /// </summary>
     internal static class ChatPalette
     {
-        public static readonly FontFamily TextFont = new("Tahoma");
+        public static readonly FontFamily TextFont = new("Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI");
         public static readonly FontFamily MonoFont = new("Cascadia Mono, Consolas");
         public static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 

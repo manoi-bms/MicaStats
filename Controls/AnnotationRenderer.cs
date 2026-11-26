@@ -221,7 +221,7 @@ namespace Kil0bitSystemMonitor.Controls
                 text,
                 CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight,
-                new Typeface(new FontFamily("Tahoma"),
+                new Typeface(new FontFamily("Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI"),
                     FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
                 Math.Max(6, size),
                 brush,

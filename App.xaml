@@ -12,14 +12,14 @@
                 <ui:XamlControlsResources />
             </ResourceDictionary.MergedDictionaries>
 
-            <FontFamily x:Key="ContentControlThemeFontFamily">Tahoma</FontFamily>
-            <FontFamily x:Key="PivotHeaderItemFontFamily">Tahoma</FontFamily>
+            <FontFamily x:Key="ContentControlThemeFontFamily">Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI</FontFamily>
+            <FontFamily x:Key="PivotHeaderItemFontFamily">Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI</FontFamily>
 
             <Style TargetType="Window">
-                <Setter Property="FontFamily" Value="Tahoma" />
+                <Setter Property="FontFamily" Value="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI" />
             </Style>
             <Style TargetType="Page">
-                <Setter Property="FontFamily" Value="Tahoma" />
+                <Setter Property="FontFamily" Value="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI" />
             </Style>
 
             <helpers:BoolToVisibilityConverter x:Key="BoolToVis" />

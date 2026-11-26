@@ -7,7 +7,7 @@
     xmlns:helpers="clr-namespace:Kil0bitSystemMonitor.Helpers"
     Background="Transparent"
     Foreground="{DynamicResource Pad.WindowText}"
-    FontFamily="Tahoma">
+    FontFamily="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI">
 
     <UserControl.Resources>
         <local:NoteTabBrushConverter x:Key="NoteTabBrush" />

@@ -10,7 +10,7 @@
     WindowStartupLocation="CenterScreen"
     Background="#0E0E13"
     Foreground="#E9EDEDF2"
-    FontFamily="Tahoma"
+    FontFamily="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI"
     ui:ThemeManager.RequestedTheme="Dark"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
@@ -36,7 +36,7 @@
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{StaticResource MutedInk}" />
-            <Setter Property="FontFamily" Value="Tahoma" />
+            <Setter Property="FontFamily" Value="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
@@ -187,7 +187,7 @@
                                    FontSize="17"
                                    FontWeight="SemiBold"
                                    Foreground="#F5FFFFFF"
-                                   FontFamily="Tahoma" />
+                                   FontFamily="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI" />
                         <TextBlock x:Name="SnapshotSummaryText"
                                    Text="—"
                                    FontSize="11.5"
@@ -615,28 +615,28 @@
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Grid.Column="0"
                                                            Text="{Binding OldLineText}"
-                                                           FontFamily="Cascadia Mono, Consolas, Tahoma"
+                                                           FontFamily="Cascadia Mono, Consolas, Sarabun, Tahoma"
                                                            FontSize="11"
                                                            Foreground="#66EDEDF2"
                                                            TextAlignment="Right"
                                                            Margin="0,0,6,0" />
                                                 <TextBlock Grid.Column="1"
                                                            Text="{Binding NewLineText}"
-                                                           FontFamily="Cascadia Mono, Consolas, Tahoma"
+                                                           FontFamily="Cascadia Mono, Consolas, Sarabun, Tahoma"
                                                            FontSize="11"
                                                            Foreground="#66EDEDF2"
                                                            TextAlignment="Right"
                                                            Margin="0,0,6,0" />
                                                 <TextBlock Grid.Column="2"
                                                            Text="{Binding Marker}"
-                                                           FontFamily="Cascadia Mono, Consolas, Tahoma"
+                                                           FontFamily="Cascadia Mono, Consolas, Sarabun, Tahoma"
                                                            FontSize="11.5"
                                                            FontWeight="Bold"
                                                            Foreground="{Binding MarkerForeground}"
                                                            TextAlignment="Center" />
                                                 <TextBlock Grid.Column="3"
                                                            Text="{Binding Text}"
-                                                           FontFamily="Cascadia Mono, Consolas, Tahoma"
+                                                           FontFamily="Cascadia Mono, Consolas, Sarabun, Tahoma"
                                                            FontSize="11.5"
                                                            Foreground="{Binding TextForeground}" />
                                             </Grid>

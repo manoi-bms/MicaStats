@@ -161,6 +161,8 @@
   "Project Links": "ลิงก์โครงการ",
   "Prose in Markdown notes uses Segoe UI; code and tables stay in the editor font.": "ข้อความทั่วไปในโน้ต Markdown ใช้ Segoe UI ส่วนโค้ดและตารางยังคงใช้แบบอักษรของตัวแก้ไข",
   "Prose in Markdown notes uses Tahoma; code and tables stay in the editor font.": "ข้อความทั่วไปในโน้ต Markdown ใช้ Tahoma ส่วนโค้ดและตารางยังคงใช้แบบอักษรของตัวแก้ไข",
+  "Prose in Markdown notes uses Sarabun; code and tables stay in the editor font.": "ข้อความทั่วไปในโน้ต Markdown ใช้ Sarabun ส่วนโค้ดและตารางยังคงใช้แบบอักษรของตัวแก้ไข",
+  "Sarabun": "Sarabun",
   "Tahoma": "Tahoma",
   "Quit Application": "ออกจากแอป",
   "Qwen profile · Single service or dual comparison · model Qwen/Qwen3-ASR-1.7B": "โปรไฟล์ Qwen · ใช้บริการเดียวหรือเปรียบเทียบสองบริการ · โมเดล Qwen/Qwen3-ASR-1.7B",

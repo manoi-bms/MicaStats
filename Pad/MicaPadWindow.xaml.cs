@@ -2801,7 +2801,7 @@ namespace Kil0bitSystemMonitor.Pad
         private void OnThemeButtonClick(object sender, RoutedEventArgs e) => ToggleTheme();
 
         /// <summary>Prose in Markdown tabs while Settings -> MicaPad -> Reading font is on (Wiki.js spec 1.1).</summary>
-        internal static readonly FontFamily ReadingFont = new("Tahoma");
+        internal static readonly FontFamily ReadingFont = new("Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI");
 
         private string? _monoSource;
         private FontFamily? _monoFamily;

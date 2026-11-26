@@ -6,7 +6,7 @@
     Width="360" MaxWidth="360" MinWidth="220"
     Background="{DynamicResource Pad.Popup}"
     Foreground="{DynamicResource Pad.WindowText}"
-    FontFamily="Tahoma"
+    FontFamily="Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI"
     PreviewKeyDown="OnPreviewKeyDown">
 
     <UserControl.Resources>

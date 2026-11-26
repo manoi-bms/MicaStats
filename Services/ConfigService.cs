@@ -116,13 +116,13 @@ namespace Kil0bitSystemMonitor.Services
         internal static bool MigrateLoadedConfig(AppConfig config)
         {
             bool changed = false;
-            if (config.ConfigVersion < 2)
+            if (config.ConfigVersion < 3)
             {
                 if (string.IsNullOrWhiteSpace(config.FontFamily) ||
-                    string.Equals(config.FontFamily, "Segoe UI", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(config.FontFamily, "Tahoma", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(config.FontFamily, "Default", StringComparison.OrdinalIgnoreCase))
                 {
-                    config.FontFamily = "Tahoma";
+                    config.FontFamily = "Segoe UI";
                 }
                 config.ConfigVersion = AppConfig.CurrentVersion;
                 changed = true;

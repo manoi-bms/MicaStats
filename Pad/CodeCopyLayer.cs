@@ -78,7 +78,7 @@ namespace Kil0bitSystemMonitor.Pad
                 Focusable = false,
                 Cursor = Cursors.Arrow,
                 Template = BoxTemplate(),
-                FontFamily = new FontFamily("Tahoma"),
+                FontFamily = new FontFamily("Sarabun, /MicaStats;component/Assets/Fonts/#Sarabun, Tahoma, Segoe UI"),
                 FontSize = 12,
                 Padding = new Thickness(8, 2, 8, 2),
                 BorderThickness = new Thickness(1),

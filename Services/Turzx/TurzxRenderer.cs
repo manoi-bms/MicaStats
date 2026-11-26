@@ -52,23 +52,23 @@ public sealed class TurzxRenderer
     private static readonly Color ColorRed = Color.FromArgb(255, 68, 88);
     private static readonly Color ColorAlertBg = Color.FromArgb(235, 148, 20, 36);
 
-    private static readonly Font FontHeaderTitle = CreateFont("Tahoma", 14f, FontStyle.Bold);
-    private static readonly Font FontHeaderBadge = CreateFont("Tahoma", 11f, FontStyle.Bold);
-    private static readonly Font FontHeaderClock = CreateFont("Tahoma", 14f, FontStyle.Bold);
-    private static readonly Font FontCardTitle = CreateFont("Tahoma", 11.5f, FontStyle.Bold);
-    private static readonly Font FontValueLarge = CreateFont("Tahoma", 28f, FontStyle.Bold);
-    private static readonly Font FontValueCompact = CreateFont("Tahoma", 22f, FontStyle.Bold);
-    private static readonly Font FontSubline = CreateFont("Tahoma", 11.5f, FontStyle.Bold);
-    private static readonly Font FontNetPrimary = CreateFont("Tahoma", 14.5f, FontStyle.Bold);
-    private static readonly Font FontNetSecondary = CreateFont("Tahoma", 11.5f, FontStyle.Bold);
-    private static readonly Font FontClockLandscape = CreateFont("Tahoma", 52f, FontStyle.Bold);
-    private static readonly Font FontClockPortrait = CreateFont("Tahoma", 38f, FontStyle.Bold);
-    private static readonly Font FontClockDate = CreateFont("Tahoma", 15f, FontStyle.Bold);
-    private static readonly Font FontSummary = CreateFont("Tahoma", 13.5f, FontStyle.Bold);
-    private static readonly Font FontSplashHeroClock = CreateFont("Tahoma", 32f, FontStyle.Bold);
-    private static readonly Font FontSplashSubtitle = CreateFont("Tahoma", 11f, FontStyle.Bold);
-    private static readonly Font FontSplashBadgeTitle = CreateFont("Tahoma", 10.5f, FontStyle.Bold);
-    private static readonly Font FontSplashBadgeValue = CreateFont("Tahoma", 15.5f, FontStyle.Bold);
+    private static readonly Font FontHeaderTitle = CreateFont("Segoe UI", 14f, FontStyle.Bold);
+    private static readonly Font FontHeaderBadge = CreateFont("Segoe UI", 11f, FontStyle.Bold);
+    private static readonly Font FontHeaderClock = CreateFont("Segoe UI", 14f, FontStyle.Bold);
+    private static readonly Font FontCardTitle = CreateFont("Segoe UI", 11.5f, FontStyle.Bold);
+    private static readonly Font FontValueLarge = CreateFont("Segoe UI", 28f, FontStyle.Bold);
+    private static readonly Font FontValueCompact = CreateFont("Segoe UI", 22f, FontStyle.Bold);
+    private static readonly Font FontSubline = CreateFont("Segoe UI", 11.5f, FontStyle.Bold);
+    private static readonly Font FontNetPrimary = CreateFont("Segoe UI", 14.5f, FontStyle.Bold);
+    private static readonly Font FontNetSecondary = CreateFont("Segoe UI", 11.5f, FontStyle.Bold);
+    private static readonly Font FontClockLandscape = CreateFont("Segoe UI", 52f, FontStyle.Bold);
+    private static readonly Font FontClockPortrait = CreateFont("Segoe UI", 38f, FontStyle.Bold);
+    private static readonly Font FontClockDate = CreateFont("Segoe UI", 15f, FontStyle.Bold);
+    private static readonly Font FontSummary = CreateFont("Segoe UI", 13.5f, FontStyle.Bold);
+    private static readonly Font FontSplashHeroClock = CreateFont("Segoe UI", 32f, FontStyle.Bold);
+    private static readonly Font FontSplashSubtitle = CreateFont("Segoe UI", 11f, FontStyle.Bold);
+    private static readonly Font FontSplashBadgeTitle = CreateFont("Segoe UI", 10.5f, FontStyle.Bold);
+    private static readonly Font FontSplashBadgeValue = CreateFont("Segoe UI", 15.5f, FontStyle.Bold);
 
     private readonly float[] _cpuHistory = new float[HistoryCapacity];
     private readonly float[] _gpuHistory = new float[HistoryCapacity];
@@ -257,9 +257,7 @@ public sealed class TurzxRenderer
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.CompositingQuality = CompositingQuality.HighQuality;
-        // AntiAlias (without GridFit) forces smooth TrueType vector outlines even for fonts like Tahoma
-        // that carry legacy 1-bit embedded bitmap strikes (EBDT) at 10-14px.
-        g.TextRenderingHint = TextRenderingHint.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         return g;
     }
 

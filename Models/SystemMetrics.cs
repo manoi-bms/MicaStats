@@ -171,7 +171,7 @@ namespace Kil0bitSystemMonitor.Models
         /// Schema version of the persisted file. Bumped when a field's meaning changes so a
         /// future build can migrate rather than guess.
         /// </summary>
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
 
         private int _configVersion = CurrentVersion;
         private string _appLanguage = "th";
@@ -194,7 +194,7 @@ namespace Kil0bitSystemMonitor.Models
         private string _gpuAdapter = "Default";
         private string _selectedDisks = "All";
         private string _displayStyle = "Text";
-        private string _fontFamily = "Tahoma";
+        private string _fontFamily = "Segoe UI";
         private string _accentColorHex = "#FFFFFF";
         private string _labelColorHex = "#00CCFF";
         private double _x = 100;

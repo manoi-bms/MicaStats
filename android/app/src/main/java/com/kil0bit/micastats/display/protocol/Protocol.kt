@@ -66,6 +66,7 @@ object Protocol {
     const val PROBE = "MICASTATS?"
     const val DEFAULT_PORT = 47615
     const val MAX_LINE = 16384
+    const val BLUETOOTH_UUID = "eb8cac5f-4761-5000-8000-00805f9b34fb"
 
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
@@ -102,6 +103,11 @@ object Protocol {
     fun pair(code: String): String = line(buildJsonObject {
         put("type", "pair")
         put("code", code)
+    })
+
+    fun probe(): String = line(buildJsonObject {
+        put("type", "probe")
+        put("v", VERSION)
     })
 
     private fun line(obj: JsonObject) = obj.toString() + "\n"

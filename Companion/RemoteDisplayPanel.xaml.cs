@@ -48,6 +48,7 @@ public partial class RemoteDisplayPanel : UserControl
         {
             EnabledToggle.IsOn = config.RemoteDisplayEnabled;
             AdbToggle.IsOn = config.RemoteDisplayAdbEnabled;
+            BluetoothToggle.IsOn = config.RemoteDisplayBluetoothEnabled;
             AdbPathBox.Text = config.RemoteDisplayAdbPath;
             PortBox.Text = config.RemoteDisplayPort.ToString(CultureInfo.InvariantCulture);
         }
@@ -136,6 +137,11 @@ public partial class RemoteDisplayPanel : UserControl
                 AdbState.Unauthorized => UiText.Format("{0}: allow USB debugging on the phone", p.Model),
                 _ => UiText.Format("{0}: offline", p.Model),
             }));
+
+        BluetoothStatusText.Text = !_config.RemoteDisplayBluetoothEnabled ? UiText.Tr("Bluetooth is off.")
+            : !on ? UiText.Tr("Turn on Phone & tablet display above to accept Bluetooth connections.")
+            : status?.BluetoothListening == true ? UiText.Tr("Bluetooth ready. Paired phones can connect automatically.")
+            : UiText.Tr("Bluetooth radio is off or unavailable on this PC.");
     }
 
     /// <summary>IPv4 addresses of the Wi-Fi and Ethernet adapters that are up.</summary>
@@ -169,6 +175,13 @@ public partial class RemoteDisplayPanel : UserControl
     {
         if (_loading || _config == null) return;
         _config.RemoteDisplayAdbEnabled = AdbToggle.IsOn;
+        Refresh();
+    }
+
+    private void OnBluetoothToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading || _config == null) return;
+        _config.RemoteDisplayBluetoothEnabled = BluetoothToggle.IsOn;
         Refresh();
     }
 

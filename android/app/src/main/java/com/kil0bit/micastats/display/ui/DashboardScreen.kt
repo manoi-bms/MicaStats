@@ -445,13 +445,23 @@ private fun Header(
     }
 }
 
-/** Wi-Fi or USB, with a softly pulsing dot while data is live, grey while reconnecting. */
+/** USB, Wi-Fi, or Bluetooth, with a softly pulsing dot while data is live, grey while reconnecting. */
 @Composable
 private fun ConnectionPill(via: Via, stale: Boolean) {
     val pulse by rememberInfiniteTransition(label = "live").animateFloat(
         initialValue = 0.35f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "pulse",
     )
+    val icon = when (via) {
+        Via.Usb -> Glyphs.Usb
+        Via.Wifi -> Glyphs.Wifi
+        Via.Bluetooth -> Glyphs.Bluetooth
+    }
+    val labelRes = when (via) {
+        Via.Usb -> R.string.via_usb
+        Via.Wifi -> R.string.via_wifi
+        Via.Bluetooth -> R.string.via_bluetooth
+    }
     Row(
         Modifier
             .clip(RoundedCornerShape(50))
@@ -468,10 +478,10 @@ private fun ConnectionPill(via: Via, stale: Boolean) {
                 .background(if (stale) Palette.Faint else Palette.Memory),
         )
         Spacer(Modifier.width(7.dp))
-        Icon(if (via == Via.Usb) Glyphs.Usb else Glyphs.Wifi, null, tint = Palette.Muted, modifier = Modifier.size(14.dp))
+        Icon(icon, null, tint = Palette.Muted, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(5.dp))
         Text(
-            if (stale) stringResource(R.string.reconnecting) else stringResource(if (via == Via.Usb) R.string.via_usb else R.string.via_wifi),
+            if (stale) stringResource(R.string.reconnecting) else stringResource(labelRes),
             color = Palette.Muted, fontSize = 12.sp,
         )
     }

@@ -160,6 +160,44 @@ public sealed class RemoteDisplayServerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task probe_over_tls_returns_here_without_opening_pairing_and_external_stream_serves_bluetooth_clients()
+    {
+        await using (var probePhone = await Phone.ConnectAsync(_server.Port))
+        {
+            await probePhone.SendAsync(new { type = "probe", v = 1 });
+            var here = await probePhone.ReadAsync();
+            Assert.Equal("here", here.GetProperty("type").GetString());
+            Assert.Equal("pc-1", here.GetProperty("pcId").GetString());
+            Assert.Equal("Laptop", here.GetProperty("pcName").GetString());
+            Assert.Equal(_server.Port, here.GetProperty("port").GetInt32());
+            Assert.Null(_pairing.PendingRequest);
+        }
+
+        // Verify Bluetooth / external stream transport speaks the identical TLS + token protocol.
+        string btToken = _trust.Trust("phone-bt", "Galaxy S26");
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int bridgePort = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var clientSide = new TcpClient();
+        var connectTask = clientSide.ConnectAsync(IPAddress.Loopback, bridgePort);
+        using var serverSide = await listener.AcceptTcpClientAsync();
+        await connectTask;
+
+        _server.AcceptStream(serverSide.GetStream(), () => serverSide.Close(), "bt:AABBCCDDEEFF");
+        await using var ssl = new SslStream(clientSide.GetStream(), false, (_, _, _, _) => true);
+        await ssl.AuthenticateAsClientAsync("micastats-bt");
+        await ssl.WriteAsync(Encoding.UTF8.GetBytes(
+            $"{{\"type\":\"hello\",\"v\":1,\"deviceId\":\"phone-bt\",\"deviceName\":\"Galaxy S26\",\"token\":\"{btToken}\"}}\n"));
+
+        var buf = new byte[4096];
+        int n = await ssl.ReadAsync(buf);
+        string firstLine = Encoding.UTF8.GetString(buf, 0, n).Split('\n')[0];
+        var welcome = JsonDocument.Parse(firstLine).RootElement;
+        Assert.Equal("welcome", welcome.GetProperty("type").GetString());
+        Assert.Equal("pc-1", welcome.GetProperty("pcId").GetString());
+    }
+
+    [Fact]
     public async Task known_device_without_its_token_is_refused()
     {
         string token = _trust.Trust("phone-1", "OPPO A31");

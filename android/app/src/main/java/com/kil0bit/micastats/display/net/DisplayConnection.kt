@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import java.io.IOException
 
-enum class Via { Wifi, Usb }
+enum class Via { Usb, Wifi, Bluetooth }
 
 /**
  * Where to connect. [pcId] is known when discovery found the PC, null for a typed address or USB.
@@ -99,8 +99,12 @@ class DisplayConnection(
     fun connect(target: PcTarget) {
         val previous = current
         disconnect()
-        // Readings belong to one PC: a different PC starts from an empty dashboard.
-        if (previous == null || previous.pcId != target.pcId || previous.host != target.host || previous.port != target.port) {
+        // Keep dashboard readings on screen when switching channels (USB <-> Wi-Fi <-> Bluetooth) for the same PC.
+        val samePc = previous != null && (
+            (previous.pcId != null && previous.pcId == target.pcId) ||
+                (previous.pcId == null && target.pcId == null && previous.host == target.host && previous.port == target.port)
+            )
+        if (!samePc) {
             _snapshot.value = null
             _history.value = emptyList()
             _processes.value = emptyList()
@@ -211,10 +215,27 @@ class DisplayConnection(
                     if (known != null && message.pcId != known.pcId) throw Fatal(FailReason.IdentityChanged)
                     val existing = store.byPcId(message.pcId)
                     if (known == null && existing != null && existing.fingerprint != opened.fingerprint) throw Fatal(FailReason.IdentityChanged)
-                    store.save(SavedPc(message.pcId, message.pcName, opened.fingerprint, pairedToken, target.host, target.port))
+                    val rememberedLanHost = if (target.via == Via.Wifi && target.host != "127.0.0.1") target.host else existing?.lanHost
+                    val rememberedLanPort = if (target.via == Via.Wifi && target.host != "127.0.0.1") target.port else existing?.lanPort
+                    val rememberedBtHost = if (target.via == Via.Bluetooth) target.host else existing?.btHost
+                    val resolvedTarget = if (target.pcId == message.pcId) target else target.copy(pcId = message.pcId, name = message.pcName)
+                    current = resolvedTarget
+                    store.save(
+                        SavedPc(
+                            pcId = message.pcId,
+                            pcName = message.pcName,
+                            fingerprint = opened.fingerprint,
+                            token = pairedToken,
+                            lastHost = target.host,
+                            lastPort = target.port,
+                            lanHost = rememberedLanHost,
+                            lanPort = rememberedLanPort,
+                            btHost = rememberedBtHost,
+                        ),
+                    )
                     // The history that follows replaces what the last session showed.
                     _history.value = emptyList()
-                    publish(mine, ConnectionState.Live(target, message.pcName))
+                    publish(mine, ConnectionState.Live(resolvedTarget, message.pcName))
                     onLive()
                 }
                 // History comes in several lines; each adds to the graphs.

@@ -20,8 +20,18 @@ import javax.crypto.spec.GCMParameterSpec
  */
 class KeystoreCredentialStore(context: Context) : CredentialStore {
     @Serializable
-    private data class Stored(val pcId: String, val pcName: String, val fingerprint: String,
-                              val token: String, val iv: String, val lastHost: String, val lastPort: Int)
+    private data class Stored(
+        val pcId: String,
+        val pcName: String,
+        val fingerprint: String,
+        val token: String,
+        val iv: String,
+        val lastHost: String,
+        val lastPort: Int,
+        val lanHost: String? = null,
+        val lanPort: Int? = null,
+        val btHost: String? = null,
+    )
 
     private val prefs = context.getSharedPreferences("pairings", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
@@ -33,7 +43,12 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
 
     override fun byFingerprint(fingerprint: String) = all().firstOrNull { it.fingerprint == fingerprint }
     override fun byPcId(pcId: String) = all().firstOrNull { it.pcId == pcId }
-    override fun byAddress(host: String, port: Int) = all().firstOrNull { it.lastHost == host && it.lastPort == port }
+    override fun byAddress(host: String, port: Int) = all().firstOrNull {
+        (it.lastHost == host && it.lastPort == port) ||
+            (it.lanHost == host && it.lanPort == port) ||
+            (it.btHost != null && it.btHost.equals(host, ignoreCase = true))
+    }
+    override fun allSaved(): List<SavedPc> = all()
     override fun last(): SavedPc? = prefs.getString("last", null)?.let { byPcId(it) }
 
     @Synchronized
@@ -41,7 +56,10 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val sealed = cipher.doFinal(pc.token.toByteArray(Charsets.UTF_8))
-        val entry = Stored(pc.pcId, pc.pcName, pc.fingerprint, b64(sealed), b64(cipher.iv), pc.lastHost, pc.lastPort)
+        val entry = Stored(
+            pc.pcId, pc.pcName, pc.fingerprint, b64(sealed), b64(cipher.iv),
+            pc.lastHost, pc.lastPort, pc.lanHost, pc.lanPort, pc.btHost,
+        )
         write(stored().filter { it.pcId != pc.pcId } + entry)
         prefs.edit().putString("last", pc.pcId).apply()
     }
@@ -57,7 +75,10 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, unb64(entry.iv)))
             val token = String(cipher.doFinal(unb64(entry.token)), Charsets.UTF_8)
-            SavedPc(entry.pcId, entry.pcName, entry.fingerprint, token, entry.lastHost, entry.lastPort)
+            SavedPc(
+                entry.pcId, entry.pcName, entry.fingerprint, token,
+                entry.lastHost, entry.lastPort, entry.lanHost, entry.lanPort, entry.btHost,
+            )
         }.getOrNull()
     }
 

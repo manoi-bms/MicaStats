@@ -1,6 +1,8 @@
 package com.kil0bit.micastats.display.net
 
 import android.annotation.SuppressLint
+import android.content.Context
+import com.kil0bit.micastats.display.protocol.Incoming
 import com.kil0bit.micastats.display.protocol.Protocol
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -18,7 +20,11 @@ import javax.net.ssl.X509TrustManager
  * can vouch for it: the handshake accepts it and reports its SHA-256, and the caller checks that
  * fingerprint against the one pinned at pairing (trust on first use).
  */
-class TlsOpener(private val connectTimeoutMs: Int = 5000, private val readTimeoutMs: Int = 15000) {
+class TlsOpener(
+    private val connectTimeoutMs: Int = 5000,
+    private val readTimeoutMs: Int = 15000,
+    private val appContext: Context? = null,
+) {
 
     fun open(host: String, port: Int): Link {
         var seen: X509Certificate? = null
@@ -33,18 +39,54 @@ class TlsOpener(private val connectTimeoutMs: Int = 5000, private val readTimeou
         }
         val context = SSLContext.getInstance("TLS")
         context.init(null, arrayOf(trust), null)
-        val socket = context.socketFactory.createSocket() as SSLSocket
+        var socket: SSLSocket? = null
         try {
-            socket.connect(InetSocketAddress(host, port), connectTimeoutMs)
+            if (BluetoothTunnel.isBluetoothHost(host)) {
+                val bridged = BluetoothTunnel.openBridgedSocket(appContext, host, connectTimeoutMs)
+                socket = context.socketFactory.createSocket(bridged, "micastats-bt", port, true) as SSLSocket
+            } else {
+                socket = context.socketFactory.createSocket() as SSLSocket
+                socket.connect(InetSocketAddress(host, port), connectTimeoutMs)
+            }
             socket.soTimeout = readTimeoutMs
             socket.startHandshake()
             val certificate = seen ?: throw java.io.IOException("No certificate")
-            return Link(socket, fingerprint(certificate.encoded))
+            val subject = certificate.subjectX500Principal?.name.orEmpty()
+            return Link(socket, fingerprint(certificate.encoded), subject)
         } catch (e: Exception) {
-            runCatching { socket.close() }
+            runCatching { socket?.close() }
             throw if (e is java.io.IOException) e else java.io.IOException(e)
         }
     }
+
+    /**
+     * Non-intrusive channel probe over TLS: asks for `here` without triggering a pairing popup.
+     * Also recognizes pre-probe MicaStats servers via their `CN=MicaStats Display` TLS certificate.
+     */
+    fun probeTarget(
+        host: String,
+        port: Int,
+        via: Via,
+        fallbackLabel: String = host,
+        knownByFingerprint: (String) -> SavedPc? = { null },
+    ): PcTarget? = runCatching {
+        open(host, port).use { link ->
+            link.send(Protocol.probe())
+            val line = runCatching { link.readLine() }.getOrNull()
+            if (line != null) {
+                val here = Protocol.decode(line) as? Incoming.Here
+                if (here != null && here.pcId.isNotEmpty()) {
+                    val resolvedPort = if (via == Via.Wifi && here.port in 1..65535) here.port else port
+                    return PcTarget(here.pcName.ifEmpty { fallbackLabel }, host, resolvedPort, via, here.pcId)
+                }
+            }
+            if (link.subject.contains("CN=MicaStats Display", ignoreCase = true)) {
+                val known = knownByFingerprint(link.fingerprint)
+                return PcTarget(known?.pcName ?: fallbackLabel, host, port, via, known?.pcId)
+            }
+            null
+        }
+    }.getOrNull()
 
     companion object {
         /** Upper-case hex SHA-256, the same text MicaStats shows. */
@@ -54,7 +96,7 @@ class TlsOpener(private val connectTimeoutMs: Int = 5000, private val readTimeou
 }
 
 /** One open, verified-later TLS link with line reading and writing. */
-class Link(private val socket: SSLSocket, val fingerprint: String) : AutoCloseable {
+class Link(private val socket: SSLSocket, val fingerprint: String, val subject: String = "") : AutoCloseable {
     private val input = BufferedInputStream(socket.inputStream)
     private val writer = OutputStreamWriter(socket.outputStream, Charsets.UTF_8)
 

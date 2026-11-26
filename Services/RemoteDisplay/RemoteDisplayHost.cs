@@ -25,6 +25,9 @@ public sealed record RemoteDisplayHostServices(
     /// <summary>UDP discovery port; 0 lets the system pick one (tests).</summary>
     public int ProbePort { get; init; } = DisplayProtocol.ProbePort;
 
+    /// <summary>Optional Bluetooth RFCOMM listener factory; null disables Bluetooth in unit tests.</summary>
+    public Func<IBluetoothDisplayListener>? BluetoothFactory { get; init; }
+
     public static RemoteDisplayHostServices Default() => new(
         () => DisplayCertificate.LoadOrCreate(DisplayCertificate.DefaultPath),
         WindowsMdnsService.IsSupported ? new WindowsMdnsService() : null,
@@ -33,7 +36,10 @@ public sealed record RemoteDisplayHostServices(
         AdbBridge.FindAdb,
         TimeProvider.System,
         IPAddress.Any,
-        Environment.MachineName);
+        Environment.MachineName)
+    {
+        BluetoothFactory = () => new WindowsBluetoothDisplayListener(),
+    };
 }
 
 public sealed record RemoteDisplayStatus(
@@ -43,7 +49,8 @@ public sealed record RemoteDisplayStatus(
     IReadOnlyList<string> ConnectedNames,
     IReadOnlyList<AdbPhone> UsbPhones,
     bool AdbFound,
-    PairingRequest? PendingRequest)
+    PairingRequest? PendingRequest,
+    bool BluetoothListening = false)
 {
     public int Connected => ConnectedNames.Count;
 }
@@ -65,6 +72,7 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
     private UdpProbeResponder? _probe;
     private MdnsRegistration? _mdns;
     private AdbBridge? _adb;
+    private IBluetoothDisplayListener? _bluetooth;
     private int _port;
     private string? _error;
 
@@ -90,7 +98,8 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
         _server?.ConnectedNames ?? Array.Empty<string>(),
         _adb?.Phones ?? Array.Empty<AdbPhone>(),
         _adb?.AdbFound ?? _services.FindAdb(_config.RemoteDisplayAdbPath) != null,
-        Pairing.PendingRequest);
+        Pairing.PendingRequest,
+        _bluetooth?.IsListening == true);
 
     public bool AnyWantsProcesses => _server?.AnyWantsProcesses == true;
 
@@ -117,6 +126,7 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
                 if (_server != null && _port != _config.RemoteDisplayPort) await StopNetworkAsync().ConfigureAwait(false);
                 if (_server == null) await StartNetworkAsync().ConfigureAwait(false);
                 ApplyUsb();
+                ApplyBluetooth();
             }
         }
         finally
@@ -204,8 +214,31 @@ public sealed class RemoteDisplayHost : IAsyncDisposable
         }
     }
 
+    private void ApplyBluetooth()
+    {
+        if (_config.RemoteDisplayBluetoothEnabled && _bluetooth == null && _server != null && _services.BluetoothFactory != null)
+        {
+            var bt = _services.BluetoothFactory();
+            bt.Changed += RaiseChanged;
+            bt.Start((stream, closeTransport, sender) => _server?.AcceptStream(stream, closeTransport, sender));
+            _bluetooth = bt;
+        }
+        else if (!_config.RemoteDisplayBluetoothEnabled && _bluetooth != null)
+        {
+            _bluetooth.Changed -= RaiseChanged;
+            _bluetooth.Dispose();
+            _bluetooth = null;
+        }
+    }
+
     private async Task StopNetworkAsync()
     {
+        if (_bluetooth != null)
+        {
+            _bluetooth.Changed -= RaiseChanged;
+            _bluetooth.Dispose();
+            _bluetooth = null;
+        }
         _adb?.Dispose();
         _adb = null;
         _mdns?.Dispose();

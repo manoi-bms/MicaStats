@@ -32,7 +32,8 @@ public partial class App
     private void OnRemoteDisplaySettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(AppConfig.RemoteDisplayEnabled) or nameof(AppConfig.RemoteDisplayPort)
-            or nameof(AppConfig.RemoteDisplayAdbEnabled) or nameof(AppConfig.RemoteDisplayAdbPath))
+            or nameof(AppConfig.RemoteDisplayAdbEnabled) or nameof(AppConfig.RemoteDisplayAdbPath)
+            or nameof(AppConfig.RemoteDisplayBluetoothEnabled))
             _ = RemoteDisplay?.ApplyAsync();
     }
 

@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">MicaStats Display</string>
     <string name="pick_title">Choose a PC</string>
-    <string name="searching">Looking for MicaStats on this network…</string>
+    <string name="searching">Scanning USB, Wi-Fi &amp; Bluetooth…</string>
     <string name="no_pcs">No PC found yet. In MicaStats, turn on Settings &gt; Phone &amp; tablet display.</string>
     <string name="usb_title">USB cable (ADB)</string>
     <string name="usb_detail">When this device is plugged into the PC with USB debugging on.</string>
@@ -28,6 +28,8 @@
     <string name="over_threshold">%1$s is over its alert level</string>
     <string name="via_wifi">Wi-Fi</string>
     <string name="via_usb">USB</string>
+    <string name="via_bluetooth">Bluetooth</string>
+    <string name="bluetooth_detail">Paired Bluetooth PC (%1$s)</string>
     <string name="tile_cpu">CPU</string>
     <string name="tile_gpu">GPU</string>
     <string name="tile_ram">Memory</string>

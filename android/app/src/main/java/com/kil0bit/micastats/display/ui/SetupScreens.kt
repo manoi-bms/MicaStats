@@ -54,8 +54,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kil0bit.micastats.display.R
+import com.kil0bit.micastats.display.net.BluetoothTunnel
 import com.kil0bit.micastats.display.net.FailReason
 import com.kil0bit.micastats.display.net.PcTarget
+import com.kil0bit.micastats.display.net.Via
 
 private val CardShape = RoundedCornerShape(16.dp)
 
@@ -142,7 +144,13 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-fun PickerScreen(found: List<PcTarget>, onPick: (PcTarget) -> Unit, onUsb: () -> Unit, onTyped: (String) -> Boolean) {
+fun PickerScreen(
+    found: List<PcTarget>,
+    bondedBluetooth: List<PcTarget> = emptyList(),
+    onPick: (PcTarget) -> Unit,
+    onUsb: () -> Unit,
+    onTyped: (String) -> Boolean,
+) {
     var address by rememberSaveable { mutableStateOf("") }
     var bad by rememberSaveable { mutableStateOf(false) }
     Page {
@@ -157,9 +165,29 @@ fun PickerScreen(found: List<PcTarget>, onPick: (PcTarget) -> Unit, onUsb: () ->
         }
         SectionLabel(stringResource(R.string.on_this_network))
         if (found.isEmpty()) Text(stringResource(R.string.no_pcs), color = Palette.Muted, fontSize = 13.sp)
-        found.forEach { pc -> ChoiceRow(Glyphs.Computer, Palette.Accent, pc.name, "${pc.host}:${pc.port}") { onPick(pc) } }
+        found.forEach { pc ->
+            val (icon, tint, detail) = when (pc.via) {
+                Via.Usb -> Triple(Glyphs.Usb, Palette.Gpu, stringResource(R.string.via_usb) + " · 127.0.0.1:${pc.port}")
+                Via.Bluetooth -> Triple(
+                    Glyphs.Bluetooth,
+                    Palette.Memory,
+                    stringResource(R.string.via_bluetooth) + " · " + BluetoothTunnel.macFromHost(pc.host),
+                )
+                Via.Wifi -> Triple(Glyphs.Wifi, Palette.Accent, "${stringResource(R.string.via_wifi)} · ${pc.host}:${pc.port}")
+            }
+            ChoiceRow(icon, tint, pc.name, detail) { onPick(pc) }
+        }
         SectionLabel(stringResource(R.string.other_ways))
         ChoiceRow(Glyphs.Usb, Palette.Gpu, stringResource(R.string.usb_title), stringResource(R.string.usb_detail), onUsb)
+        val undiscoveredBt = bondedBluetooth.filter { bt -> found.none { it.host.equals(bt.host, ignoreCase = true) } }
+        undiscoveredBt.forEach { bt ->
+            ChoiceRow(
+                Glyphs.Bluetooth,
+                Palette.Memory,
+                bt.name,
+                stringResource(R.string.bluetooth_detail, BluetoothTunnel.macFromHost(bt.host)),
+            ) { onPick(bt) }
+        }
         OutlinedTextField(
             value = address,
             onValueChange = { address = it; bad = false },

@@ -155,22 +155,48 @@ public sealed class DisplayServer : IAsyncDisposable
             catch (Exception) when (_stop.IsCancellationRequested) { return; }
             catch (SocketException) { continue; }
             string sender = DisplayPairing.Sender((tcp.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "");
-            var client = new Client(this, tcp, sender);
-            lock (_gate)
-            {
-                // A flood of half-open handshakes must not cost MicaStats or lock out real phones:
-                // refuse beyond the cap overall and per sender. Phones waiting on the owner do not count.
-                var handshaking = _clients.Where(c => c.Handshaking).ToArray();
-                if (handshaking.Length >= _options.MaxPending ||
-                    handshaking.Count(c => c.Sender == sender) >= _options.MaxPendingPerSender)
+            AcceptStream(
+                tcp.GetStream(),
+                () =>
                 {
+                    try { tcp.Close(); } catch (SocketException) { }
                     tcp.Dispose();
-                    continue;
-                }
-                _clients.Add(client);
-            }
-            client.Done = Task.Run(() => client.RunAsync());
+                },
+                sender,
+                rawAddress: (tcp.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "");
         }
+    }
+
+    /// <summary>
+    /// Hands an external transport stream (such as Bluetooth RFCOMM) into the exact same TLS,
+    /// pairing, trust, and snapshot pipeline as TCP/USB clients.
+    /// </summary>
+    public void AcceptStream(Stream stream, Action closeTransport, string sender, string rawAddress = "")
+    {
+        if (_stop.IsCancellationRequested)
+        {
+            closeTransport();
+            stream.Dispose();
+            return;
+        }
+
+        string effectiveAddress = string.IsNullOrEmpty(rawAddress) ? sender : rawAddress;
+        var client = new Client(this, stream, closeTransport, sender, effectiveAddress);
+        lock (_gate)
+        {
+            // A flood of half-open handshakes must not cost MicaStats or lock out real phones:
+            // refuse beyond the cap overall and per sender. Phones waiting on the owner do not count.
+            var handshaking = _clients.Where(c => c.Handshaking).ToArray();
+            if (handshaking.Length >= _options.MaxPending ||
+                handshaking.Count(c => c.Sender == sender) >= _options.MaxPendingPerSender)
+            {
+                closeTransport();
+                stream.Dispose();
+                return;
+            }
+            _clients.Add(client);
+        }
+        client.Done = Task.Run(() => client.RunAsync());
     }
 
     private void Remove(Client client)
@@ -185,7 +211,7 @@ public sealed class DisplayServer : IAsyncDisposable
     }
 
     /// <summary>One connected phone: handshake, pairing, then a writer that sends only the newest data.</summary>
-    private sealed class Client(DisplayServer server, TcpClient tcp, string sender)
+    private sealed class Client(DisplayServer server, Stream transportStream, Action closeTransport, string sender, string remoteAddress)
     {
         public string Sender { get; } = sender;
 
@@ -228,7 +254,7 @@ public sealed class DisplayServer : IAsyncDisposable
         public void Close()
         {
             try { _closed.Cancel(); } catch (ObjectDisposedException) { }
-            try { tcp.Close(); } catch (SocketException) { }
+            try { closeTransport(); } catch { }
         }
 
         public async Task RunAsync()
@@ -236,7 +262,7 @@ public sealed class DisplayServer : IAsyncDisposable
             var options = server._options;
             try
             {
-                _ssl = new SslStream(tcp.GetStream(), false);
+                _ssl = new SslStream(transportStream, false);
                 using (var handshake = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token))
                 {
                     handshake.CancelAfter(options.HelloTimeout);
@@ -248,7 +274,14 @@ public sealed class DisplayServer : IAsyncDisposable
                     }, handshake.Token).ConfigureAwait(false);
                     _reader = new LineReader(_ssl);
                     var hello = await _reader.ReadAsync(handshake.Token).ConfigureAwait(false);
-                    if (hello is not { } h || Type(h) != "hello" || !Read(h, "deviceId", out var id)) return;
+                    if (hello is not { } h) return;
+                    if (Type(h) == "probe")
+                    {
+                        Handshaking = false;
+                        await WriteAsync(DisplayProtocol.Encode(DisplayProtocol.Here(options.PcId, options.PcName, server.Port))).ConfigureAwait(false);
+                        return;
+                    }
+                    if (Type(h) != "hello" || !Read(h, "deviceId", out var id)) return;
                     DeviceId = id;
                     DeviceName = Read(h, "deviceName", out var name) ? name[..Math.Min(name.Length, 64)] : "Display";
                     WantsProcesses = h.TryGetProperty("wants", out var wants) && wants.ValueKind == JsonValueKind.Array &&
@@ -307,7 +340,7 @@ public sealed class DisplayServer : IAsyncDisposable
                 Close();
                 server.Remove(this);
                 try { _ssl?.Dispose(); } catch (IOException) { }
-                tcp.Dispose();
+                try { transportStream.Dispose(); } catch { }
             }
         }
 
@@ -315,7 +348,7 @@ public sealed class DisplayServer : IAsyncDisposable
         private async Task<bool> RequestPairingAsync()
         {
             var pairing = server._pairing;
-            string address = (tcp.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "";
+            string address = remoteAddress;
             // The request is this connection's own: its code works here and nowhere else.
             var request = pairing.Request(DeviceId, DeviceName, address);
             if (request == null)

@@ -4,8 +4,10 @@ import android.app.Application
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.kil0bit.micastats.display.discovery.ChannelResolver
 import com.kil0bit.micastats.display.discovery.Discovery
 import com.kil0bit.micastats.display.net.AlertNote
+import com.kil0bit.micastats.display.net.BluetoothTunnel
 import com.kil0bit.micastats.display.net.ConnectionState
 import com.kil0bit.micastats.display.net.DisplayConnection
 import com.kil0bit.micastats.display.net.KeystoreCredentialStore
@@ -14,22 +16,29 @@ import com.kil0bit.micastats.display.net.TlsOpener
 import com.kil0bit.micastats.display.net.Via
 import com.kil0bit.micastats.display.protocol.Protocol
 import com.kil0bit.micastats.display.protocol.Snapshot
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import com.kil0bit.micastats.display.discovery.Rediscovery
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** Ties discovery, the connection and the saved pairing together for the screens. */
+/** Ties multi-channel discovery, automatic transport failover (USB / TCP-IP / Bluetooth) and pairing together. */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val tablet = app.resources.configuration.smallestScreenWidthDp >= 600
     private val store = KeystoreCredentialStore(app)
-    val connection = DisplayConnection(viewModelScope, TlsOpener(), store, deviceName(), wantsProcesses = true)
-    val discovery = Discovery(app, viewModelScope)
+    val connection = DisplayConnection(viewModelScope, TlsOpener(appContext = app), store, deviceName(), wantsProcesses = true)
+    val discovery = Discovery(app, viewModelScope, store)
 
     private val _picking = MutableStateFlow(true)
-    /** True while the PC picker shows: first launch, or the owner chose another PC. */
+    /** True while the PC picker shows: first launch before auto-resolve finds a PC, or when the owner chose another PC. */
     val picking: StateFlow<Boolean> = _picking
+
+    /** True only when the owner explicitly opened the picker, so auto-connect waits for their choice. */
+    private var manualPickerRequested = false
+
+    private val _bondedBluetoothPcs = MutableStateFlow<List<PcTarget>>(emptyList())
+    val bondedBluetoothPcs: StateFlow<List<PcTarget>> = _bondedBluetoothPcs
 
     private val _longHistory = MutableStateFlow<List<Snapshot>>(emptyList())
     /** Up to ten minutes of readings for the chart screens; the dashboard tiles show the last one. */
@@ -63,7 +72,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (_alert.value === note) _alert.value = null
             }
         }
-        followMovedPc()
+        followAndResolveChannels()
+        observeAutoConnectOnLaunch()
         viewModelScope.launch {
             connection.snapshot.collect { snapshot ->
                 if (snapshot == null) {
@@ -75,38 +85,94 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        refreshBluetoothBonds()
         val last = store.last()
         if (last != null) {
-            connect(PcTarget(last.pcName, last.lastHost, last.lastPort, if (last.lastHost == USB_HOST) Via.Usb else Via.Wifi, last.pcId))
+            // Probe USB first (takes ~15 ms on loopback) so a plugged-in phone always prefers USB,
+            // otherwise start immediately with the last known channel while background failover watches all 3.
+            _picking.value = false
+            viewModelScope.launch(Dispatchers.IO) {
+                val usbNow = discovery.probeUsbOnce()
+                if (usbNow != null && (usbNow.pcId == null || usbNow.pcId == last.pcId)) {
+                    connection.connect(usbNow.copy(name = last.pcName, pcId = last.pcId))
+                } else {
+                    val savedVia = when {
+                        last.lastHost == USB_HOST -> Via.Usb
+                        BluetoothTunnel.isBluetoothHost(last.lastHost) -> Via.Bluetooth
+                        else -> Via.Wifi
+                    }
+                    connection.connect(PcTarget(last.pcName, last.lastHost, last.lastPort, savedVia, last.pcId))
+                }
+            }
         } else {
             discovery.start()
         }
     }
 
+    fun refreshBluetoothBonds() {
+        _bondedBluetoothPcs.value = discovery.bondedBluetoothPcs()
+    }
+
     /**
-     * When a paired PC has been unreachable for a while, look for it again: a new DHCP lease or
-     * another Wi-Fi gives it a new address, and its id (checked again by its certificate) finds it.
+     * First-launch automatic channel selection: as soon as USB or a single PC on Wi-Fi/Bluetooth
+     * answers, connect to it automatically without making the user hunt through menus.
      */
-    private fun followMovedPc() {
+    private fun observeAutoConnectOnLaunch() {
+        viewModelScope.launch {
+            discovery.allChannels.collect { channels ->
+                if (!_picking.value || manualPickerRequested) return@collect
+                val auto = ChannelResolver.pickInitialTarget(channels, store.last()) ?: return@collect
+                connect(auto)
+            }
+        }
+    }
+
+    /**
+     * Multi-channel failover & upgrade:
+     * - When reconnecting (cable unplugged, Wi-Fi changed, etc.), probes USB + TCP/IP + Bluetooth
+     *   after 1.2s and switches immediately to the best reachable channel for the same PC.
+     * - While live on Wi-Fi or Bluetooth, upgrades automatically to USB when plugged into the PC.
+     */
+    private fun followAndResolveChannels() {
         viewModelScope.launch {
             connection.state.collectLatest { state ->
-                if (state !is ConnectionState.Reconnecting || state.target.pcId == null || _picking.value) {
-                    if (state is ConnectionState.Live && !_picking.value) discovery.stop()
-                    return@collectLatest
-                }
-                kotlinx.coroutines.delay(10_000)
-                discovery.start()
-                discovery.found.collect { found ->
-                    Rediscovery.newAddress(state.target, found)?.let { moved ->
-                        discovery.stop()
-                        connection.connect(moved)
+                if (_picking.value) return@collectLatest
+                when (state) {
+                    is ConnectionState.Reconnecting -> {
+                        kotlinx.coroutines.delay(1200)
+                        discovery.start()
+                        discovery.allChannels.collect { channels ->
+                            ChannelResolver.resolveSwitch(state.target, reconnecting = true, channels)?.let { next ->
+                                discovery.stop()
+                                connection.connect(next)
+                            }
+                        }
                     }
+                    is ConnectionState.Live -> {
+                        discovery.stop()
+                        if (state.target.via != Via.Usb) {
+                            // Watch quietly for USB cable connection so plugging in upgrades to USB automatically.
+                            while (isActive) {
+                                kotlinx.coroutines.delay(5000)
+                                val usb = kotlinx.coroutines.withContext(Dispatchers.IO) { discovery.probeUsbOnce() }
+                                if (usb != null && (usb.pcId == null || usb.pcId == state.target.pcId)) {
+                                    val upgraded = ChannelResolver.resolveSwitch(state.target, reconnecting = false, listOf(usb))
+                                    if (upgraded != null) {
+                                        connection.connect(upgraded)
+                                        break
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    else -> Unit
                 }
             }
         }
     }
 
     fun connect(target: PcTarget) {
+        manualPickerRequested = false
         _picking.value = false
         discovery.stop()
         connection.connect(target)
@@ -114,10 +180,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun connectUsb() = connect(PcTarget("USB", USB_HOST, Protocol.DEFAULT_PORT, Via.Usb))
 
-    /** "192.168.1.20" or "192.168.1.20:47615"; false when it cannot be read. */
+    /** "192.168.1.20", "192.168.1.20:47615", or "bt://AA:BB:CC:DD:EE:FF". */
     fun connectTyped(address: String): Boolean {
         val text = address.trim()
         if (text.isEmpty()) return false
+        if (BluetoothTunnel.isBluetoothHost(text)) {
+            connect(PcTarget(text, BluetoothTunnel.hostFor(BluetoothTunnel.macFromHost(text)), Protocol.DEFAULT_PORT, Via.Bluetooth))
+            return true
+        }
         val host = text.substringBefore(':')
         val port = text.substringAfter(':', Protocol.DEFAULT_PORT.toString()).toIntOrNull() ?: return false
         if (host.isEmpty() || port !in 1..65535) return false
@@ -126,8 +196,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun choosePc() {
+        manualPickerRequested = true
         connection.disconnect()
         _picking.value = true
+        refreshBluetoothBonds()
         discovery.start()
     }
 

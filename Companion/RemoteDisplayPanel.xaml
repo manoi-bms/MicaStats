@@ -144,6 +144,26 @@
             </StackPanel>
         </Border>
 
+        <!-- Bluetooth -->
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Border Width="42" Height="42" CornerRadius="21" Background="#263FD2E4" Margin="0,0,16,0" VerticalAlignment="Top">
+                        <ui:FontIcon Glyph="&#xE702;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                        <TextBlock Text="{loc:Text 'Connect over Bluetooth'}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{loc:Text 'Automatic fallback when USB and Wi-Fi are unavailable. Pair the phone with Windows Bluetooth once; MicaStats Display automatically picks the best live channel (USB, Wi-Fi/TCP-IP, or Bluetooth).'}"
+                                   Style="{StaticResource HintStyle}" Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <ui:ToggleSwitch x:Name="BluetoothToggle" Grid.Column="2" Toggled="OnBluetoothToggled"
+                                     AutomationProperties.Name="{loc:Text 'Connect over Bluetooth'}"/>
+                </Grid>
+                <TextBlock x:Name="BluetoothStatusText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,0"/>
+            </StackPanel>
+        </Border>
+
         <!-- Port -->
         <Border Style="{StaticResource CardStyle}">
             <StackPanel>

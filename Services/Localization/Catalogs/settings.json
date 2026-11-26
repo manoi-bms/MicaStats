@@ -329,5 +329,11 @@
   "Connected now · Last seen {0}": "เชื่อมต่ออยู่ขณะนี้ · เห็นล่าสุด {0}",
   "Enter a port number from 1024 to 65534.": "ป้อนหมายเลขพอร์ตตั้งแต่ 1024 ถึง 65534",
   "Remove {0}?": "ลบ {0} หรือไม่?",
-  "This device will disconnect immediately and will need a new pairing code to watch this PC again.": "อุปกรณ์นี้จะตัดการเชื่อมต่อทันที และต้องใช้รหัสจับคู่ใหม่หากต้องการดูสถานะพีซีเครื่องนี้อีกครั้ง"
+  "This device will disconnect immediately and will need a new pairing code to watch this PC again.": "อุปกรณ์นี้จะตัดการเชื่อมต่อทันที และต้องใช้รหัสจับคู่ใหม่หากต้องการดูสถานะพีซีเครื่องนี้อีกครั้ง",
+  "Connect over Bluetooth": "เชื่อมต่อผ่านบลูทูธ",
+  "Automatic fallback when USB and Wi-Fi are unavailable. Pair the phone with Windows Bluetooth once; MicaStats Display automatically picks the best live channel (USB, Wi-Fi/TCP-IP, or Bluetooth).": "ช่องทางสำรองอัตโนมัติเมื่อไม่สะดวกใช้สาย USB หรือ Wi-Fi เพียงจับคู่โทรศัพท์กับบลูทูธของ Windows ครั้งเดียว แอป MicaStats Display จะเลือกช่องทางที่ดีที่สุดให้อัตโนมัติ (USB, Wi-Fi/TCP-IP หรือบลูทูธ)",
+  "Bluetooth is off.": "ปิดบลูทูธอยู่",
+  "Turn on Phone & tablet display above to accept Bluetooth connections.": "เปิด จอแสดงผลโทรศัพท์และแท็บเล็ต ด้านบนเพื่อรับการเชื่อมต่อผ่านบลูทูธ",
+  "Bluetooth ready. Paired phones can connect automatically.": "บลูทูธพร้อมใช้งาน โทรศัพท์ที่จับคู่ไว้สามารถเชื่อมต่อได้อัตโนมัติ",
+  "Bluetooth radio is off or unavailable on this PC.": "บลูทูธบนพีซีนี้ปิดอยู่หรือไม่พร้อมใช้งาน"
 }

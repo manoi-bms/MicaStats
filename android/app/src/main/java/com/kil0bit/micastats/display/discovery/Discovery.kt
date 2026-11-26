@@ -4,11 +4,17 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
+import com.kil0bit.micastats.display.net.BluetoothTunnel
+import com.kil0bit.micastats.display.net.CredentialStore
 import com.kil0bit.micastats.display.net.PcTarget
+import com.kil0bit.micastats.display.net.TlsOpener
 import com.kil0bit.micastats.display.net.Via
+import com.kil0bit.micastats.display.protocol.Protocol
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,29 +25,55 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Finds MicaStats PCs: mDNS/Bonjour (`_micastats._tcp`) through Android's NsdManager, and the UDP
- * probe every few seconds for networks where multicast is filtered.
+ * Multi-channel MicaStats discovery across:
+ * 1. USB (`127.0.0.1:47615` via ADB reverse tunnel),
+ * 2. TCP/IP (`_micastats._tcp` mDNS, broadcast + `/24` unicast UDP probe, and remembered LAN hosts),
+ * 3. Bluetooth RFCOMM (bonded PCs running MicaStats Display).
  */
-class Discovery(context: Context, private val scope: CoroutineScope) {
-    private val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
-    private val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+class Discovery(
+    context: Context,
+    private val scope: CoroutineScope,
+    private val store: CredentialStore? = null,
+) {
+    private val appContext = context.applicationContext
+    private val nsd = appContext.getSystemService(Context.NSD_SERVICE) as NsdManager
+    private val wifi = appContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+    private val usbOpener = TlsOpener(connectTimeoutMs = 700, readTimeoutMs = 1200, appContext = appContext)
+    private val lanOpener = TlsOpener(connectTimeoutMs = 1200, readTimeoutMs = 1500, appContext = appContext)
+    private val btOpener = TlsOpener(connectTimeoutMs = 2200, readTimeoutMs = 2200, appContext = appContext)
+
     private val viaNsd = ConcurrentHashMap<String, PcTarget>()
     private val viaProbe = ProbeBook()
+    private val viaSavedLan = ProbeBook(keepMs = 12_000)
+    private val viaBluetooth = ProbeBook(keepMs = 15_000)
+    @Volatile private var currentUsb: PcTarget? = null
+
     private val pending = ConcurrentLinkedQueue<NsdServiceInfo>()
     private val resolving = AtomicBoolean(false)
     private val _found = MutableStateFlow<List<PcTarget>>(emptyList())
+    private val _allChannels = MutableStateFlow<List<PcTarget>>(emptyList())
     private var listener: NsdManager.DiscoveryListener? = null
     private var probing: Job? = null
     private var lock: WifiManager.MulticastLock? = null
 
+    /** Best entry per PC for the picker list, plus distinct transports when available. */
     val found: StateFlow<List<PcTarget>> = _found
+
+    /** Every live channel currently reachable, ordered USB -> Wi-Fi -> Bluetooth. */
+    val allChannels: StateFlow<List<PcTarget>> = _allChannels
+
+    fun bondedBluetoothPcs(): List<PcTarget> =
+        BluetoothTunnel.bondedPcCandidates(appContext).map { (mac, name) ->
+            PcTarget(name, BluetoothTunnel.hostFor(mac), Protocol.DEFAULT_PORT, Via.Bluetooth)
+        }
 
     fun start() {
         if (listener != null) return
-        lock = wifi.createMulticastLock("micastats-discovery").apply { setReferenceCounted(false); acquire() }
+        lock = runCatching {
+            wifi.createMulticastLock("micastats-discovery").apply { setReferenceCounted(false); acquire() }
+        }.getOrNull()
         val discovery = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(info: NsdServiceInfo) {
-                // Anyone can announce services: resolve each name once, and only a bounded number.
                 if (pending.size < MAX_PENDING && pending.none { it.serviceName == info.serviceName }) pending.add(info)
                 resolveNext()
             }
@@ -57,12 +89,73 @@ class Discovery(context: Context, private val scope: CoroutineScope) {
         listener = discovery
         runCatching { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery) }
         probing = scope.launch(Dispatchers.IO) {
+            var round = 0
             while (isActive) {
-                runCatching { UdpProbe.probe() }.getOrDefault(emptyList()).forEach(viaProbe::put)
+                probeAllOnce(includeBluetooth = round % 2 == 0)
                 publish()
-                delay(3000)
+                round++
+                delay(2500)
             }
         }
+    }
+
+    private suspend fun probeAllOnce(includeBluetooth: Boolean) = coroutineScope {
+        val lookup: (String) -> com.kil0bit.micastats.display.net.SavedPc? = { fp -> store?.byFingerprint(fp) }
+
+        val usbJob = async {
+            usbOpener.probeTarget(
+                host = "127.0.0.1",
+                port = Protocol.DEFAULT_PORT,
+                via = Via.Usb,
+                fallbackLabel = "USB",
+                knownByFingerprint = lookup,
+            )
+        }
+
+        val udpJob = async {
+            runCatching { UdpProbe.probe() }.getOrDefault(emptyList())
+        }
+
+        val savedLanJob = async {
+            val savedHosts = store?.allSaved().orEmpty()
+                .flatMap { pc ->
+                    listOfNotNull(
+                        pc.lanHost?.let { Triple(it, pc.lanPort ?: Protocol.DEFAULT_PORT, pc.pcName) },
+                        pc.lastHost.takeIf { it != "127.0.0.1" && !BluetoothTunnel.isBluetoothHost(it) }
+                            ?.let { Triple(it, pc.lastPort, pc.pcName) },
+                    )
+                }
+                .distinctBy { "${it.first}:${it.second}" }
+            savedHosts.mapNotNull { (host, port, label) ->
+                lanOpener.probeTarget(host, port, Via.Wifi, fallbackLabel = label, knownByFingerprint = lookup)
+            }
+        }
+
+        val btJob = async {
+            if (!includeBluetooth) emptyList()
+            else BluetoothTunnel.bondedPcCandidates(appContext).take(4).mapNotNull { (mac, name) ->
+                btOpener.probeTarget(
+                    host = BluetoothTunnel.hostFor(mac),
+                    port = Protocol.DEFAULT_PORT,
+                    via = Via.Bluetooth,
+                    fallbackLabel = name,
+                    knownByFingerprint = lookup,
+                )
+            }
+        }
+
+        currentUsb = usbJob.await()
+        udpJob.await().forEach(viaProbe::put)
+        savedLanJob.await().forEach(viaSavedLan::put)
+        btJob.await().forEach(viaBluetooth::put)
+    }
+
+    /** Lightweight single-shot check for USB cable arrival while already watching over Wi-Fi or Bluetooth. */
+    fun probeUsbOnce(): PcTarget? {
+        val lookup: (String) -> com.kil0bit.micastats.display.net.SavedPc? = { fp -> store?.byFingerprint(fp) }
+        val usb = usbOpener.probeTarget("127.0.0.1", Protocol.DEFAULT_PORT, Via.Usb, "USB", lookup)
+        currentUsb = usb
+        return usb
     }
 
     fun stop() {
@@ -100,17 +193,24 @@ class Discovery(context: Context, private val scope: CoroutineScope) {
     }
 
     private fun publish() {
-        _found.value = merge(viaNsd.values.toList(), viaProbe.all())
+        val wifiTargets = merge(viaNsd.values.toList(), viaProbe.all() + viaSavedLan.all())
+        val usbTargets = listOfNotNull(currentUsb)
+        val btTargets = viaBluetooth.all()
+        val orderedChannels = ChannelResolver.sortChannels(
+            (usbTargets + wifiTargets + btTargets).distinctBy { "${it.via}:${it.pcId ?: it.host}:${it.port}" },
+        )
+        _allChannels.value = orderedChannels
+        _found.value = merge(usbTargets + wifiTargets, btTargets)
     }
 
     companion object {
         const val SERVICE_TYPE = "_micastats._tcp"
         private const val MAX_PENDING = 16
 
-        private fun key(target: PcTarget) = target.pcId ?: "${target.host}:${target.port}"
+        private fun key(target: PcTarget) = target.pcId ?: "${target.via}:${target.host}:${target.port}"
 
-        /** One entry per PC, mDNS first: the same PC answering both ways appears once. */
+        /** One best-channel entry per PC (ordered by priority), so the same PC answering multiple ways appears cleanly. */
         fun merge(first: List<PcTarget>, second: List<PcTarget>): List<PcTarget> =
-            (first + second).distinctBy(::key)
+            ChannelResolver.sortChannels(first + second).distinctBy(::key)
     }
 }

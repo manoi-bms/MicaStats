@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pick_title">เลือกพีซี</string>
-    <string name="searching">กำลังค้นหา MicaStats บนเครือข่ายนี้…</string>
+    <string name="searching">กำลังค้นหาผ่าน USB, Wi-Fi และบลูทูธ…</string>
     <string name="no_pcs">ยังไม่พบพีซี ใน MicaStats ให้เปิด การตั้งค่า &gt; จอแสดงผลโทรศัพท์และแท็บเล็ต</string>
     <string name="usb_title">สาย USB (ADB)</string>
     <string name="usb_detail">เมื่ออุปกรณ์นี้เสียบกับพีซีและเปิดการแก้ไขข้อบกพร่อง USB อยู่</string>
@@ -27,6 +27,8 @@
     <string name="over_threshold">%1$s เกินระดับแจ้งเตือน</string>
     <string name="via_wifi">Wi-Fi</string>
     <string name="via_usb">USB</string>
+    <string name="via_bluetooth">บลูทูธ</string>
+    <string name="bluetooth_detail">พีซีบลูทูธที่จับคู่ไว้ (%1$s)</string>
     <string name="tile_cpu">CPU</string>
     <string name="tile_gpu">GPU</string>
     <string name="tile_ram">หน่วยความจำ</string>

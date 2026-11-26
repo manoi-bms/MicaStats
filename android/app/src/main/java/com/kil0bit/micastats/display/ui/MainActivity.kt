@@ -1,9 +1,13 @@
 package com.kil0bit.micastats.display.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -21,12 +25,20 @@ import com.kil0bit.micastats.display.net.ConnectionState
 
 class MainActivity : ComponentActivity() {
     private val model: AppViewModel by viewModels()
+    private val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        model.refreshBluetoothBonds()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Draw behind the hidden bars and the camera cutout, so no black strip is left where they
         // were; the content itself stays inside the safe area.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        }
         setContent {
             DisplayTheme {
                 Box(Modifier.fillMaxSize().background(Palette.Screen).windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -46,13 +58,14 @@ private fun DisplayApp(model: AppViewModel) {
     val processes by model.connection.processes.collectAsStateWithLifecycle()
     val stale by model.connection.stale.collectAsStateWithLifecycle()
     val alert by model.alert.collectAsStateWithLifecycle()
-    val found by model.discovery.found.collectAsStateWithLifecycle()
+    val found by model.discovery.allChannels.collectAsStateWithLifecycle()
+    val bondedBt by model.bondedBluetoothPcs.collectAsStateWithLifecycle()
     val open by model.open.collectAsStateWithLifecycle()
     val longHistory by model.longHistory.collectAsStateWithLifecycle()
     val dimmed by model.dimmed.collectAsStateWithLifecycle()
 
     if (picking) {
-        PickerScreen(found, model::connect, model::connectUsb, model::connectTyped)
+        PickerScreen(found, bondedBt, model::connect, model::connectUsb, model::connectTyped)
         return
     }
     when (val s = state) {

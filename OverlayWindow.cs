@@ -53,6 +53,10 @@ namespace Kil0bitSystemMonitor
         private IntPtr _attachedTaskbar;   // the taskbar the last attach went to (OverlayPlacement.NeedsTaskbarAttach)
         private readonly uint _taskbarCreatedMessage = RegisterWindowMessage("TaskbarCreated");
         private bool _reattachQueued;      // a burst of TaskbarCreated broadcasts reattaches once
+        private int _zOrderQueued;         // coalesces 500ms z-order ticks when the UI thread is busy
+        private IntPtr _cachedFgHwnd;
+        private uint _cachedFgPid;
+        private bool _cachedFgIsShell;
         private bool _disposed;
         private readonly Action? _onHistoryUpdated;
         private readonly System.ComponentModel.PropertyChangedEventHandler? _onConfigPropertyChanged;
@@ -282,15 +286,21 @@ namespace Kil0bitSystemMonitor
 
         private void EnforceZOrder(object? state)
         {
-            _dispatcher.BeginInvoke(() =>
+            if (_disposed || System.Threading.Interlocked.CompareExchange(ref _zOrderQueued, 1, 0) != 0)
+                return;
+
+            _dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
             {
+                System.Threading.Interlocked.Exchange(ref _zOrderQueued, 0);
+                if (_disposed) return;
+
                 // The safety net for a missed TaskbarCreated: a taskbar the overlay is not attached to.
                 IntPtr taskbar = Win32Helper.FindWindow("Shell_TrayWnd", null!);
                 if (OverlayPlacement.NeedsTaskbarAttach(_config.Config.StickToTaskbar, taskbar, IsWindowVisible(taskbar),
                         GetWindow(_hWnd, GW_OWNER), _attachedTaskbar))
                     ReattachToTaskbar();
 
-                bool show = ShouldShowOverlay();
+                bool show = ShouldShowOverlay(taskbar);
 
                 if (show)
                 {
@@ -327,7 +337,7 @@ namespace Kil0bitSystemMonitor
                         SetWindowPos(_hWnd, Win32Helper.HWND_TOPMOST, 0, 0, 0, 0, Win32Helper.SWP_NOMOVE | Win32Helper.SWP_NOSIZE | Win32Helper.SWP_NOACTIVATE | 0x0040);
                     }
                 }
-            });
+            }));
         }
 
         /// <summary>
@@ -480,7 +490,7 @@ namespace Kil0bitSystemMonitor
             }
         }
 
-        private bool ShouldShowOverlay()
+        private bool ShouldShowOverlay(IntPtr knownTaskbar = default)
         {
             if (!_config.Config.ShowOverlay) return false;
 
@@ -494,7 +504,7 @@ namespace Kil0bitSystemMonitor
                 if (_shellFullscreen) return false;
 
                 // Taskbar rect collapsed = autohide triggered by a fullscreen/exclusive app
-                IntPtr taskbarHwnd = Win32Helper.FindWindow("Shell_TrayWnd", null!);
+                IntPtr taskbarHwnd = knownTaskbar != IntPtr.Zero ? knownTaskbar : Win32Helper.FindWindow("Shell_TrayWnd", null!);
                 if (taskbarHwnd != IntPtr.Zero && Win32Helper.GetWindowRect(taskbarHwnd, out Win32Helper.RECT tbRect))
                     if ((tbRect.Bottom - tbRect.Top) <= 4 || (tbRect.Right - tbRect.Left) <= 4) return false;
 
@@ -574,6 +584,23 @@ namespace Kil0bitSystemMonitor
         private bool IsShellWindow(IntPtr hWnd)
         {
             if (hWnd == IntPtr.Zero) return false;
+
+            GetWindowThreadProcessId(hWnd, out uint pid);
+            if (pid != 0 && hWnd == _cachedFgHwnd && pid == _cachedFgPid)
+                return _cachedFgIsShell;
+
+            bool result = ComputeIsShellWindow(hWnd, pid);
+            if (pid != 0)
+            {
+                _cachedFgHwnd = hWnd;
+                _cachedFgPid = pid;
+                _cachedFgIsShell = result;
+            }
+            return result;
+        }
+
+        private static bool ComputeIsShellWindow(IntPtr hWnd, uint pid)
+        {
             StringBuilder sb = new StringBuilder(256);
             Win32Helper.GetClassName(hWnd, sb, sb.Capacity);
             string cls = sb.ToString();
@@ -587,7 +614,6 @@ namespace Kil0bitSystemMonitor
 
             try
             {
-                GetWindowThreadProcessId(hWnd, out uint pid);
                 if (pid != 0)
                 {
                     IntPtr hProcess = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);

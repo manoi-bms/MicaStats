@@ -79,6 +79,7 @@ public sealed class BackupService : IDisposable
     private int _lastScrubCorruptedChunks;
     private BackupOffsiteSyncResult? _lastOffsiteSync;
     private volatile bool _isOffsiteSyncing;
+    private volatile bool _cachedIsOverdue;
     private string _offsiteStatusText = string.Empty;
     private bool _disposed;
 
@@ -93,6 +94,12 @@ public sealed class BackupService : IDisposable
 
     public bool IsOffsiteSyncing => _isOffsiteSyncing;
 
+    /// <summary>
+    /// Lock-free cached overdue state updated off the UI thread so HUD/panel/alert paths never
+    /// acquire vault locks or touch disk I/O on the WPF Dispatcher.
+    /// </summary>
+    public bool IsBackupOverdueCached => _cachedIsOverdue;
+
     public string OffsiteStatusText => _offsiteStatusText;
 
     public event Action? Changed;
@@ -103,6 +110,7 @@ public sealed class BackupService : IDisposable
         _probes = probes ?? BackupEnvironmentProbes.Default();
         LoadRunHistory();
         TryEnsureRepositoryUnlocked();
+        RefreshCachedHealth(notifyIfChanged: false);
     }
 
     public void StartScheduler(TimeSpan? checkPeriod = null)
@@ -247,6 +255,7 @@ public sealed class BackupService : IDisposable
             _config.BackupVaultPath = full;
             CaptureVolumeIdNoLock(full);
         }
+        RefreshCachedHealth(notifyIfChanged: false);
         RaiseChanged();
         return _repository!;
     }
@@ -268,7 +277,11 @@ public sealed class BackupService : IDisposable
                 CaptureVolumeIdNoLock(full);
             }
         }
-        if (ok) RaiseChanged();
+        if (ok)
+        {
+            RefreshCachedHealth(notifyIfChanged: false);
+            RaiseChanged();
+        }
         return ok;
     }
 
@@ -309,6 +322,7 @@ public sealed class BackupService : IDisposable
             return null;
 
         BackupVaultState state = GetVaultState();
+        RefreshCachedHealth(notifyIfChanged: false);
         RaiseChanged();
 
         if (!_config.BackupEnabled || !_config.BackupAutoResumeOnDriveArrival)
@@ -465,6 +479,7 @@ public sealed class BackupService : IDisposable
                     ct: linked.Token)).ConfigureAwait(false);
 
             AppendRunRecord(record);
+            RefreshCachedHealth(notifyIfChanged: false);
 
             // Rolling anti-bit-rot scrub: verify 1 packfile per successful run at BelowNormal priority.
             if (record.SnapshotId != null)
@@ -516,7 +531,9 @@ public sealed class BackupService : IDisposable
 
     private async Task CheckScheduleTickAsync()
     {
-        if (_disposed || !_config.BackupEnabled) return;
+        if (_disposed) return;
+        RefreshCachedHealth(notifyIfChanged: true);
+        if (!_config.BackupEnabled) return;
         if (_runGate.CurrentCount == 0) return;
         if (GetVaultState() != BackupVaultState.Ready) return;
         if (EvaluatePauseReason() != BackupPauseReason.None) return;
@@ -618,15 +635,35 @@ public sealed class BackupService : IDisposable
     public bool IsBackupOverdue(DateTime? utcNow = null)
     {
         if (!_config.BackupEnabled || GetVaultState() != BackupVaultState.Ready)
+        {
+            if (utcNow == null) _cachedIsOverdue = false;
             return false;
+        }
 
         DateTime? last = RecentRuns.FirstOrDefault(r => r.SnapshotId != null)?.FinishedUtc
             ?? ListSnapshots().FirstOrDefault()?.CreatedUtc;
         if (last == null)
+        {
+            if (utcNow == null) _cachedIsOverdue = false;
             return false;
+        }
 
         TimeSpan threshold = TimeSpan.FromMinutes(Math.Max(24 * 60, _config.BackupIntervalMinutes * 3));
-        return (utcNow ?? DateTime.UtcNow) - last.Value > threshold;
+        bool overdue = (utcNow ?? DateTime.UtcNow) - last.Value > threshold;
+        if (utcNow == null) _cachedIsOverdue = overdue;
+        return overdue;
+    }
+
+    public void RefreshCachedHealth(bool notifyIfChanged = true)
+    {
+        try
+        {
+            bool previous = _cachedIsOverdue;
+            bool current = IsBackupOverdue();
+            if (notifyIfChanged && previous != current)
+                RaiseChanged();
+        }
+        catch { }
     }
 
     public S3VaultReplicaClient? TryCreateS3Client(

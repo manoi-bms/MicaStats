@@ -18,6 +18,7 @@ public partial class App
 
     private static int s_lastAlertedCorruptedChunks;
     private static bool s_alertedOverdueEpisode;
+    private static int s_healthAlertQueued;
 
     private void StartBackup(ConfigService config)
     {
@@ -42,7 +43,18 @@ public partial class App
                 RunHistoryFilePath: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MicaStats", "BackupHistory", "runs.json"));
 
             var service = new BackupService(config.Config, probes);
-            service.Changed += () => Dispatcher.BeginInvoke(new Action(() => EvaluateBackupHealthAlerts(service, config.Config)));
+            service.Changed += () =>
+            {
+                if (System.Threading.Interlocked.CompareExchange(ref s_healthAlertQueued, 1, 0) != 0)
+                    return;
+                Dispatcher.BeginInvoke(
+                    System.Windows.Threading.DispatcherPriority.Background,
+                    new Action(() =>
+                    {
+                        System.Threading.Interlocked.Exchange(ref s_healthAlertQueued, 0);
+                        EvaluateBackupHealthAlerts(service, config.Config);
+                    }));
+            };
             service.StartScheduler();
             Backup = service;
             BareMetal = new BareMetalBackupService();
@@ -57,7 +69,7 @@ public partial class App
     {
         try
         {
-            bool overdue = service.IsBackupOverdue();
+            bool overdue = service.IsBackupOverdueCached;
             if (!overdue)
                 s_alertedOverdueEpisode = false;
 

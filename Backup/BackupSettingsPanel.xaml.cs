@@ -38,6 +38,10 @@ public partial class BackupSettingsPanel : UserControl
     private BareMetalBackupService? _bareMetal;
     private AppConfig? _config;
     private bool _loading;
+    private int _uiRefreshQueued;
+    private bool _dirtyWhileHidden;
+    private string? _lastCustomFoldersKey;
+    private string? _lastRecentRunsKey;
 
     public sealed class ExtraVolumeChoice
     {
@@ -58,6 +62,14 @@ public partial class BackupSettingsPanel : UserControl
     {
         InitializeComponent();
         Unloaded += (_, _) => Detach();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible && _dirtyWhileHidden)
+            {
+                _dirtyWhileHidden = false;
+                Refresh();
+            }
+        };
     }
 
     public void Load(BackupService? service, AppConfig config, BareMetalBackupService? bareMetal = null)
@@ -122,19 +134,66 @@ public partial class BackupSettingsPanel : UserControl
             _bareMetal.Changed -= OnServiceChanged;
         _service = null;
         _bareMetal = null;
+        _dirtyWhileHidden = false;
     }
 
     private void OnServiceChanged()
     {
-        if (Dispatcher.CheckAccess()) Refresh();
-        else Dispatcher.BeginInvoke(new Action(Refresh));
+        if (System.Threading.Interlocked.CompareExchange(ref _uiRefreshQueued, 1, 0) != 0)
+            return;
+
+        Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Background,
+            new Action(ProcessCoalescedServiceChange));
+    }
+
+    private void ProcessCoalescedServiceChange()
+    {
+        System.Threading.Interlocked.Exchange(ref _uiRefreshQueued, 0);
+        if (_config == null || (_service == null && _bareMetal == null))
+            return;
+
+        // Skip expensive drive/snapshot queries while the Time Machine tab is hidden inside SettingsWindow.
+        if (Parent != null && !IsVisible)
+        {
+            _dirtyWhileHidden = true;
+            return;
+        }
+
+        BackupProgressSnapshot progress = _service?.CurrentProgress ?? BackupProgressSnapshot.Idle;
+        bool bmActive = _bareMetal?.CurrentStatus.IsActive == true;
+        if (progress.IsActive && !bmActive)
+        {
+            RefreshActiveProgressFastPath(progress);
+            return;
+        }
+
+        Refresh();
+    }
+
+    private void RefreshActiveProgressFastPath(BackupProgressSnapshot progress)
+    {
+        BackUpNowButton.IsEnabled = false;
+        PinMilestoneButton.IsEnabled = false;
+        VerifyVaultButton.IsEnabled = false;
+        ToggleChangePassphraseButton.IsEnabled = false;
+        PullS3VaultButton.IsEnabled = false;
+        if (!string.IsNullOrEmpty(_service?.OffsiteStatusText))
+            S3SyncStatusText.Text = _service!.OffsiteStatusText;
+        RefreshProgressInspector(progress);
     }
 
     internal void Refresh()
     {
         if (_config == null) return;
+        _dirtyWhileHidden = false;
 
-        CustomFoldersList.ItemsSource = _config.BackupCustomFolders.ToList();
+        string customFoldersKey = string.Join("\n", _config.BackupCustomFolders);
+        if (!string.Equals(customFoldersKey, _lastCustomFoldersKey, StringComparison.Ordinal))
+        {
+            _lastCustomFoldersKey = customFoldersKey;
+            CustomFoldersList.ItemsSource = _config.BackupCustomFolders.ToList();
+        }
 
         BackupVaultState vaultState = _service?.GetVaultState() ??
             (string.IsNullOrWhiteSpace(_config.BackupVaultPath) ? BackupVaultState.Unconfigured : BackupVaultState.NeedsVaultInit);
@@ -307,6 +366,13 @@ public partial class BackupSettingsPanel : UserControl
     {
         var runs = _service?.RecentRuns ?? Array.Empty<BackupRunRecord>();
         NoRunsText.Visibility = runs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        string runsKey = runs.Count == 0
+            ? "0"
+            : $"{runs.Count}|{runs[0].FinishedUtc.Ticks}|{runs[0].Status}|{runs[0].Skipped.Count}";
+        if (string.Equals(runsKey, _lastRecentRunsKey, StringComparison.Ordinal))
+            return;
+        _lastRecentRunsKey = runsKey;
 
         var rows = runs.Take(12).Select(r =>
         {

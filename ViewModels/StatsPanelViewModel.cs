@@ -262,7 +262,7 @@ namespace Kil0bitSystemMonitor.ViewModels
             {
                 BackupPercent = 100.0;
                 var latest = svc.RecentRuns.FirstOrDefault(r => r.SnapshotId != null);
-                if (svc.IsBackupOverdue())
+                if (svc.IsBackupOverdueCached)
                 {
                     BackupHeaderText = Services.Localization.UiText.Tr("Overdue");
                     BackupDetailText = Services.Localization.UiText.Tr("Backup is overdue — check your vault drive or run Back up now.");
@@ -634,17 +634,21 @@ namespace Kil0bitSystemMonitor.ViewModels
         public string TotalRamText => SystemInfoProvider.Current.TotalRamText;
         public string OsVersion => SystemInfoProvider.Current.OsVersion;
 
+        private int _processesUiQueued;
+
         /// <summary>
         /// The sampler raises this on its own timer thread, so the collection update is marshalled
-        /// to the UI thread before touching anything bound.
+        /// to the UI thread at Background priority and coalesced so input never stalls behind it.
         /// </summary>
         private void OnProcessesUpdated()
         {
             var dispatcher = System.Windows.Application.Current?.Dispatcher;
-            if (dispatcher == null) return;
+            if (dispatcher == null || _disposed || !IsLive) return;
+            if (System.Threading.Interlocked.CompareExchange(ref _processesUiQueued, 1, 0) != 0) return;
 
-            dispatcher.BeginInvoke(() =>
+            dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
             {
+                System.Threading.Interlocked.Exchange(ref _processesUiQueued, 0);
                 if (_disposed || !IsLive) return;
 
                 bool had = TopProcesses.Count > 0;
@@ -661,7 +665,7 @@ namespace Kil0bitSystemMonitor.ViewModels
                     if (++taken >= 3) break;
                 }
                 if (hadMem != (MemoryTopProcesses.Count > 0)) OnPropertyChanged(nameof(HasMemoryProcesses));
-            });
+            }));
         }
 
         /// <summary>

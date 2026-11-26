@@ -306,6 +306,8 @@ namespace Kil0bitSystemMonitor.ViewModels
 
         private readonly ProcessSampler _sampler;
         private readonly Action _onUpdated;
+        private int _refreshQueued;
+        private int _queryVersion;
         private bool _disposed;
 
         private string _searchText = "";
@@ -323,8 +325,9 @@ namespace Kil0bitSystemMonitor.ViewModels
         {
             _sampler = sampler;
 
-            // Updated arrives on the sampler's background thread; Rows is bound to the UI.
-            _onUpdated = () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(Refresh);
+            // Updated arrives on the sampler's background thread: coalesce and pre-sort off the UI thread,
+            // then apply at Background priority so clicks/typing inside the window stay instant under 100% CPU.
+            _onUpdated = OnSamplerUpdated;
             _sampler.Updated += _onUpdated;
             _sampler.Retain();
 
@@ -332,6 +335,39 @@ namespace Kil0bitSystemMonitor.ViewModels
             // the next tick. When the panel or the slowdown recorder already holds a lease this
             // paints a full list on the first frame, which is the whole point on a busy machine.
             Refresh();
+        }
+
+        private void OnSamplerUpdated()
+        {
+            if (_disposed) return;
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher == null) return;
+            if (System.Threading.Interlocked.CompareExchange(ref _refreshQueued, 1, 0) != 0) return;
+
+            int versionAtStart = System.Threading.Volatile.Read(ref _queryVersion);
+            string search = _searchText;
+            ProcessSortColumn sortCol = _sortColumn;
+            bool sortDesc = _sortDescending;
+            var snapshot = _sampler.AllProcesses;
+            var prepared = Filter(snapshot, search).ToList();
+            Sort(prepared, sortCol, sortDesc);
+            var totals = Totals(prepared);
+
+            dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+            {
+                System.Threading.Interlocked.Exchange(ref _refreshQueued, 0);
+                if (_disposed) return;
+
+                // If the user typed a search or changed the sort column while this tick was queued,
+                // re-run against the latest criteria; otherwise apply the pre-sorted rows directly.
+                if (versionAtStart != _queryVersion)
+                {
+                    Refresh();
+                    return;
+                }
+
+                ApplySnapshot(snapshot, prepared, totals);
+            }));
         }
 
         public ObservableCollection<ProcessRow> Rows { get; } = new();
@@ -346,6 +382,7 @@ namespace Kil0bitSystemMonitor.ViewModels
             {
                 if (_searchText == value) return;
                 _searchText = value;
+                System.Threading.Interlocked.Increment(ref _queryVersion);
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(CanEndAllFiltered));
                 Refresh();
@@ -438,6 +475,7 @@ namespace Kil0bitSystemMonitor.ViewModels
         {
             if (_sortColumn == column) _sortDescending = !_sortDescending;
             else { _sortColumn = column; _sortDescending = column != ProcessSortColumn.Name; }
+            System.Threading.Interlocked.Increment(ref _queryVersion);
             OnPropertyChanged(nameof(SortColumn));
             OnPropertyChanged(nameof(SortDescending));
             Refresh();
@@ -450,6 +488,14 @@ namespace Kil0bitSystemMonitor.ViewModels
             var snapshot = _sampler.AllProcesses;
             var rows = Filter(snapshot, _searchText).ToList();
             Sort(rows, _sortColumn, _sortDescending);
+            ApplySnapshot(snapshot, rows, Totals(rows));
+        }
+
+        private void ApplySnapshot(
+            IReadOnlyList<ProcessUsage> snapshot,
+            List<ProcessUsage> rows,
+            ProcessTotals totals)
+        {
             _snapshot = snapshot;
             _filtered = rows;
 
@@ -472,7 +518,7 @@ namespace Kil0bitSystemMonitor.ViewModels
                 Rows[i].Handles = p.Handles.ToString(inv);
             }
 
-            _totals = FormatTotals(Totals(rows));
+            _totals = FormatTotals(totals);
             OnPropertyChanged(nameof(Footer));
             Count = rows.Count;
             EmptyMessage = rows.Count > 0

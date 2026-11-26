@@ -157,6 +157,9 @@ namespace Kil0bitSystemMonitor.Services
         private readonly Action<SystemMetrics>? _onMetrics;
         private readonly Dictionary<string, Series> _disks = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<Series> _cores = new();
+        private readonly object _pendingGate = new();
+        private readonly Queue<SystemMetrics> _pendingSamples = new();
+        private bool _drainScheduled;
         private bool _disposed;
 
         public Series Cpu { get; }
@@ -216,8 +219,65 @@ namespace Kil0bitSystemMonitor.Services
             NetUp = new Series(capacity, NetPeakFloorKbps);
             NetDown = new Series(capacity, NetPeakFloorKbps);
 
-            _onMetrics = m => ui.BeginInvoke(() => Append(m));
+            _onMetrics = m => EnqueueForUi(m, action =>
+                ui.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, action));
             _telemetry.MetricsUpdated += _onMetrics;
+        }
+
+        /// <summary>
+        /// Coalesces background telemetry samples onto the UI dispatcher at Background priority
+        /// (below Input), so mouse clicks and window drags always preempt telemetry repaints and
+        /// a busy CPU never piles up redundant redraws. All samples still land in the ring buffers,
+        /// while <see cref="Updated"/> fires once per drained batch.
+        /// </summary>
+        internal void EnqueueForUi(SystemMetrics? sample, Action<Action> postToUi)
+        {
+            if (_disposed || sample == null) return;
+
+            bool shouldPost = false;
+            lock (_pendingGate)
+            {
+                if (_pendingSamples.Count >= _capacity)
+                    _pendingSamples.Dequeue();
+                _pendingSamples.Enqueue(sample);
+
+                if (!_drainScheduled)
+                {
+                    _drainScheduled = true;
+                    shouldPost = true;
+                }
+            }
+
+            if (shouldPost)
+            {
+                postToUi(DrainPendingOnUi);
+            }
+        }
+
+        private void DrainPendingOnUi()
+        {
+            if (_disposed) return;
+
+            List<SystemMetrics>? batch = null;
+            lock (_pendingGate)
+            {
+                if (_pendingSamples.Count > 0)
+                {
+                    batch = new List<SystemMetrics>(_pendingSamples.Count);
+                    while (_pendingSamples.Count > 0)
+                        batch.Add(_pendingSamples.Dequeue());
+                }
+                _drainScheduled = false;
+            }
+
+            if (batch == null || batch.Count == 0) return;
+
+            for (int i = 0; i < batch.Count; i++)
+            {
+                AppendCore(batch[i]);
+            }
+
+            Updated?.Invoke();
         }
 
         /// <summary>
@@ -246,7 +306,12 @@ namespace Kil0bitSystemMonitor.Services
         public void Append(SystemMetrics m)
         {
             if (_disposed || m == null) return;
+            AppendCore(m);
+            Updated?.Invoke();
+        }
 
+        private void AppendCore(SystemMetrics m)
+        {
             Latest = m;
 
             Cpu.Add(m.CpuUsage);
@@ -272,8 +337,6 @@ namespace Kil0bitSystemMonitor.Services
 
             UpdateDisks(m);
             UpdateCores(m);
-
-            Updated?.Invoke();
         }
 
         private void UpdateDisks(SystemMetrics m)

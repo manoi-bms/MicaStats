@@ -81,17 +81,31 @@ namespace Kil0bitSystemMonitor
         {
             try
             {
-                // Defer heavy WMI/PerfCounter calls to background thread
-                var gpus = await System.Threading.Tasks.Task.Run(() => TelemetryService.GetAvailableGpus());
-                var disks = await System.Threading.Tasks.Task.Run(() => TelemetryService.GetAvailableDisks());
-                var adapters = await System.Threading.Tasks.Task.Run(() => TelemetryService.GetAvailableNetworkAdapters());
+                // Enumerate WMI/PerfCounter hardware in one BelowNormal pass so opening Settings never contends with UI frames
+                var (gpus, disks, adapters) = await System.Threading.Tasks.Task.Run(() =>
+                {
+                    var prev = System.Threading.Thread.CurrentThread.Priority;
+                    try
+                    {
+                        System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.BelowNormal;
+                        return (
+                            TelemetryService.GetAvailableGpus(),
+                            TelemetryService.GetAvailableDisks(),
+                            TelemetryService.GetAvailableNetworkAdapters());
+                    }
+                    finally
+                    {
+                        try { System.Threading.Thread.CurrentThread.Priority = prev; } catch { }
+                    }
+                }).ConfigureAwait(false);
 
-                Dispatcher.Invoke(() => {
+                await Dispatcher.InvokeAsync(() =>
+                {
                     PopulateGpuList(gpus);
                     PopulateDiskList(disks);
                     PopulateNetworkList(adapters);
                     EnsureValidSelections();
-                });
+                }, System.Windows.Threading.DispatcherPriority.Background);
             }
             catch { }
         }

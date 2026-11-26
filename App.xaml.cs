@@ -173,6 +173,12 @@ namespace Kil0bitSystemMonitor
 
             base.OnStartup(e);
 
+            // Keep the single UI Dispatcher thread responsive to clicks, hovers, and repaints
+            // even when all CPU cores are saturated by Normal-priority workloads. Background
+            // workers (telemetry, search indexing, backups) remain at Normal or BelowNormal.
+            try { System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.AboveNormal; }
+            catch { }
+
             // Legacy code pages (cp874 on Thai Windows) for MicaPad, before anything reads a file.
             Kil0bitSystemMonitor.Services.Pad.TextFileCodec.EnsureCodePages();
 

@@ -27,7 +27,11 @@ using static Kil0bitSystemMonitor.Pad.EditorMenus;
 // UseWindowsForms puts System.Windows.Forms and System.Drawing in scope; these names exist in both.
 using Brushes = System.Windows.Media.Brushes;
 using Button = System.Windows.Controls.Button;
+using DataFormats = System.Windows.DataFormats;
+using DragDropEffects = System.Windows.DragDropEffects;
+using DragEventArgs = System.Windows.DragEventArgs;
 using FontFamily = System.Windows.Media.FontFamily;
+using IDataObject = System.Windows.IDataObject;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using Pen = System.Windows.Media.Pen;
 using Clipboard = System.Windows.Clipboard;
@@ -1314,6 +1318,70 @@ namespace Kil0bitSystemMonitor.Pad
                     ShowInfo("Could not open " + path + ".", null);
                     break;
             }
+        }
+
+        /// <summary>Extracts non-directory file paths from a Windows Explorer drag-and-drop payload.</summary>
+        internal static IReadOnlyList<string> ExtractDroppedFiles(IDataObject? data)
+        {
+            if (data == null || !data.GetDataPresent(DataFormats.FileDrop))
+                return Array.Empty<string>();
+            if (data.GetData(DataFormats.FileDrop) is not string[] raw || raw.Length == 0)
+                return Array.Empty<string>();
+
+            var files = new List<string>(raw.Length);
+            foreach (string path in raw)
+            {
+                if (string.IsNullOrWhiteSpace(path)) continue;
+                if (Directory.Exists(path)) continue;
+                files.Add(path);
+            }
+            return files;
+        }
+
+        /// <summary>Opens each dragged file in a tab and focuses the editor.</summary>
+        internal int OpenDroppedFiles(IReadOnlyList<string> paths)
+        {
+            if (paths == null || paths.Count == 0) return 0;
+            int opened = 0;
+            foreach (string path in paths)
+            {
+                if (string.IsNullOrWhiteSpace(path) || Directory.Exists(path)) continue;
+                OpenPath(path);
+                opened++;
+            }
+            if (opened > 0)
+            {
+                try { Activate(); } catch { }
+                Editor.Focus();
+            }
+            return opened;
+        }
+
+        private void OnWindowPreviewDragOver(object sender, DragEventArgs e)
+        {
+            // Leave non-FileDrop drags (such as moving selected text inside AvalonEdit) untouched.
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+                return;
+
+            var files = ExtractDroppedFiles(e.Data);
+            e.Effects = files.Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void OnWindowPreviewDrop(object sender, DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+                return;
+
+            var files = ExtractDroppedFiles(e.Data);
+            e.Handled = true;
+            if (files.Count == 0)
+            {
+                ShowInfo(UiText.Tr("Drop files from Windows Explorer to open them in MicaPad."), null);
+                return;
+            }
+
+            OpenDroppedFiles(files);
         }
 
         /// <summary>Compares the shown note with its file; runs on every activation.</summary>

@@ -45,6 +45,15 @@ So I used [Claude Code](https://claude.com/claude-code) to recreate that UX/UI o
 
 ## What's New
 
+**v1.16.0** — Android live display (USB / Wi-Fi / Bluetooth), Time Machine & Bare-Metal backup, Screen Capture OCR, Windows handle leak watchdog, high-CPU UI responsiveness, and MicaPad drag-and-drop:
+
+* **Phone & tablet live display.** Turn an Android phone or tablet into an iStat-style hardware dashboard with automatic multi-channel resolution (**USB** → **Wi-Fi / TCP-IP** → **Bluetooth RFCOMM**), seamless failover and USB upgrade, 64-bit check-code pairing, and pinned TLS encryption.
+* **Time Machine encrypted backup & Bare-Metal disk image.** Automatic deduplicated, AES-GCM encrypted local snapshots with 5-stage live progress, timeline browser, USB auto-resume, printable Emergency Recovery Kit, passphrase rotation, `.micabackupignore`, optional S3 offsite mirror, rolling anti-bit-rot scrub, and Windows Bare-Metal System Image (`WindowsImageBackup` / VHDX + WinRE recovery) support.
+* **Screen Capture OCR (`Ctrl+Shift+5`) & Custom OCR API.** Extract text straight from any screen region or from the capture editor drawer using built-in Windows OCR or your own OpenAI Vision / Multipart / Custom OCR endpoint in **Settings → Capture**.
+* **Windows handle leak detection.** Watches every process via a single low-overhead kernel snapshot for sustained handle leaks, critical handle limits, and Windows 10,000 GDI/USER handle exhaustion, alerting with a one-click jump to MicaStats Task Manager sorted by Handles.
+* **MicaPad Windows Explorer drag-and-drop.** Drag one or more files from Windows Explorer straight onto MicaPad to open them automatically in tabs without interfering with in-editor text dragging.
+* **Smoother UI under 100% CPU & clearer typography.** Coalesced `Background`-priority dispatcher updates, `AboveNormal` UI thread scheduling, and lock-free UI reads eliminate freezes under heavy CPU load; dialog typography uses bundled **Google Sarabun** while the taskbar widget preserves crisp **Segoe UI Variable**.
+
 **v1.15.0** — task tracking, colored note tabs, AI tools and Meeting Assistant:
 
 * **Todos that stay out of your way.** Write `- []` or `- [ ]` in MicaPad to track a task. Created and finished dates appear beside it and are stored separately in encrypted note metadata. Right-click a task to edit its start/finish dates, complete it or reopen it; task changes support undo and redo. The date annotations stay outside your editable Markdown. [User guide](GUIDE.md)

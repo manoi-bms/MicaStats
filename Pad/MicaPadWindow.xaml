@@ -17,6 +17,10 @@
     ui:ThemeManager.RequestedTheme="Dark"
     UseLayoutRounding="True"
     SnapsToDevicePixels="True"
+    AllowDrop="True"
+    PreviewDragEnter="OnWindowPreviewDragOver"
+    PreviewDragOver="OnWindowPreviewDragOver"
+    PreviewDrop="OnWindowPreviewDrop"
     PreviewKeyDown="OnPreviewKeyDown"
     PreviewMouseWheel="OnPreviewMouseWheel">
 

@@ -351,5 +351,6 @@
   "Windows handle leak detected": "ตรวจพบ Windows handle leak",
   "{0} (PID {1}): {2} handles (+{3} in {4} min, ~{5}/min)": "{0} (PID {1}): ใช้ {2} handle (+{3} ใน {4} นาที, ~{5}/นาที)",
   "{0} (PID {1}): {2} open handles (exceeded limit {3})": "{0} (PID {1}): เปิดใช้ {2} handle (เกินขีดจำกัด {3})",
-  "{0} (PID {1}): {2} GDI / {3} USER handles — nearing the Windows 10,000 UI limit": "{0} (PID {1}): ใช้ {2} GDI / {3} USER handle — ใกล้ขีดจำกัด UI 10,000 ของ Windows"
+  "{0} (PID {1}): {2} GDI / {3} USER handles — nearing the Windows 10,000 UI limit": "{0} (PID {1}): ใช้ {2} GDI / {3} USER handle — ใกล้ขีดจำกัด UI 10,000 ของ Windows",
+  "Drop files from Windows Explorer to open them in MicaPad.": "ลากไฟล์จาก Windows Explorer มาวางเพื่อเปิดใน MicaPad"
 }

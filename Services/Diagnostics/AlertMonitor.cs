@@ -138,6 +138,18 @@ namespace Kil0bitSystemMonitor.Services.Diagnostics
             }
         }
 
+        /// <summary>
+        /// Records and dispatches an externally detected health warning (such as a Windows handle leak)
+        /// through the unified alert pipeline so toasts, companion displays, and AI tools stay in sync.
+        /// Must be called on the UI dispatcher.
+        /// </summary>
+        public void RaiseExternal(AlertEvent alert)
+        {
+            if (_disposed || alert == null) return;
+            Remember(alert);
+            Raised?.Invoke(alert);
+        }
+
         public void SetRules(IReadOnlyList<AlertRule> rules)
         {
             _rules = rules ?? AlertRule.Defaults;

@@ -1314,6 +1314,7 @@ namespace Kil0bitSystemMonitor
                 AlertsToggle.IsOn = config.AlertsEnabled;
                 ShowBatteryToggle.IsOn = config.ShowBattery;
                 WatchOrphansToggle.IsOn = config.WatchOrphanedSearches;
+                WatchHandleLeaksToggle.IsOn = config.WatchHandleLeaks;
                 SlowdownWindowSlider.Value = config.SlowdownWindowSeconds;
                 UpdateSlowdownWindowText(config.SlowdownWindowSeconds);
                 UpdateAlertRulesText(config);
@@ -1366,6 +1367,7 @@ namespace Kil0bitSystemMonitor
             config.AlertsEnabled = AlertsToggle.IsOn;
             config.ShowBattery = ShowBatteryToggle.IsOn;
             config.WatchOrphanedSearches = WatchOrphansToggle.IsOn;
+            config.WatchHandleLeaks = WatchHandleLeaksToggle.IsOn;
             _config?.SaveConfig();
             App.ApplyDiagnosticsSettings();
         }

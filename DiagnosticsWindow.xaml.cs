@@ -218,7 +218,80 @@ namespace Kil0bitSystemMonitor
             _rules = AlertRuleSettings.Parse(Config?.AlertRules);
             AlertList.ItemsSource = null;
             AlertList.ItemsSource = _rules;
+            ApplyHandleWatch();
         }
+
+        private sealed record HandleProcessRow(
+            string HandlesText,
+            string Name,
+            string StatusText,
+            System.Windows.Media.Brush ValueBrush);
+
+        private void ApplyHandleWatch()
+        {
+            var config = DisplayConfig;
+            WatchHandleLeaksCheck.IsChecked = config.WatchHandleLeaks;
+            HandleLeakThresholdBox.Text = config.HandleLeakCriticalThreshold.ToString(CultureInfo.InvariantCulture);
+
+            var activeLeaks = App.HandleWatchdog?.ActiveFindings ?? Array.Empty<Kil0bitSystemMonitor.Services.Watchdog.HandleLeakFinding>();
+            var leakByPid = new Dictionary<int, Kil0bitSystemMonitor.Services.Watchdog.HandleLeakFinding>();
+            foreach (var leak in activeLeaks) leakByPid[leak.Identity.Pid] = leak;
+
+            var top = App.HandleWatchdog?.TopHandles;
+            if (top == null || top.Count == 0)
+                top = Kil0bitSystemMonitor.Services.Watchdog.HandleLeakWatchdog.SnapshotTopHandles(5);
+
+            var amber = (System.Windows.Media.Brush)FindResource("DataAmber");
+            var cyan = (System.Windows.Media.Brush)FindResource("DataCyan");
+
+            var rows = new List<HandleProcessRow>(top.Count);
+            foreach (var proc in top)
+            {
+                bool flagged = leakByPid.TryGetValue(proc.Pid, out var leak) ||
+                               (proc.Pid != 4 && proc.Handles >= config.HandleLeakCriticalThreshold);
+                string status = leak != null
+                    ? UiText.Format("Leak (+{0})", leak.Growth.ToString("N0", CultureInfo.InvariantCulture))
+                    : UiText.Format("PID {0}", proc.Pid);
+                rows.Add(new HandleProcessRow(
+                    proc.Handles.ToString("N0", CultureInfo.InvariantCulture),
+                    proc.Name,
+                    status,
+                    flagged ? amber : cyan));
+            }
+
+            TopHandlesList.ItemsSource = rows;
+            HandleWatchStatusText.Text = activeLeaks.Count > 0
+                ? UiText.Format("Warning: {0} potential handle leak(s) detected.", activeLeaks.Count)
+                : UiText.Tr("Top processes by open Windows handles right now:");
+        }
+
+        private void OnToggleHandleLeaks(object sender, RoutedEventArgs e)
+        {
+            var config = Config;
+            if (config == null) return;
+
+            config.WatchHandleLeaks = WatchHandleLeaksCheck.IsChecked == true;
+            App.ConfigService?.SaveConfig();
+            App.ApplyDiagnosticsSettings();
+            ApplyHandleWatch();
+        }
+
+        private void OnHandleThresholdLostFocus(object sender, RoutedEventArgs e)
+        {
+            var config = Config;
+            if (config == null) return;
+
+            if (int.TryParse(HandleLeakThresholdBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+                config.HandleLeakCriticalThreshold = parsed;
+
+            HandleLeakThresholdBox.Text = config.HandleLeakCriticalThreshold.ToString(CultureInfo.InvariantCulture);
+            App.ConfigService?.SaveConfig();
+            App.ApplyDiagnosticsSettings();
+            ApplyHandleWatch();
+        }
+
+        private void OnOpenHandlesList(object sender, RoutedEventArgs e) =>
+            TaskManagerWindow.ShowOrActivate(App.SharedProcessSampler, ViewModels.ProcessSortColumn.Handles);
 
         private void ApplySettingsToControls()
         {

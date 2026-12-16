@@ -472,13 +472,14 @@ namespace Kil0bitSystemMonitor.Services
         }
 
         /// <summary>
-        /// One process as the watchdog needs it: identity, parent, and how much processor time
-        /// it has consumed since it started.
+        /// One process as the watchdogs need it: identity, parent, cumulative processor time,
+        /// and open kernel handle count from the same single kernel snapshot.
         /// </summary>
         /// <param name="CreateTime">Creation time as a FILETIME, as the kernel reports it.</param>
         /// <param name="CpuSeconds">Cumulative user plus kernel time, in seconds.</param>
+        /// <param name="Handles">Open kernel handle count reported by the OS.</param>
         public readonly record struct RawProcess(
-            int Pid, int ParentPid, string Name, long CreateTime, double CpuSeconds);
+            int Pid, int ParentPid, string Name, long CreateTime, double CpuSeconds, int Handles = 0);
 
         /// <summary>
         /// Every process, from a single pass, without starting or disturbing the sampler.
@@ -517,13 +518,15 @@ namespace Kil0bitSystemMonitor.Services
                         long createTime = Marshal.ReadInt64(entry, OffCreateTime);
                         long cpuTime = Marshal.ReadInt64(entry, OffUserTime)
                                        + Marshal.ReadInt64(entry, OffKernelTime);
+                        int handles = Marshal.ReadInt32(entry, OffHandleCount);
 
                         result.Add(new RawProcess(
                             (int)pid,
                             (int)parent,
                             ReadImageName(entry, pid),
                             createTime,
-                            cpuTime / 10_000_000d));   // kernel times are 100ns units
+                            cpuTime / 10_000_000d,      // kernel times are 100ns units
+                            handles));
                     }
 
                     if (next == 0) break;

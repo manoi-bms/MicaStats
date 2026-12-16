@@ -71,6 +71,9 @@ namespace Kil0bitSystemMonitor
         /// <summary>The runaway-search watchdog, or null before diagnostics have started.</summary>
         public static Kil0bitSystemMonitor.Services.Watchdog.OrphanWatchdog? Watchdog { get; private set; }
 
+        /// <summary>The Windows handle leak watchdog, or null before diagnostics have started.</summary>
+        public static Kil0bitSystemMonitor.Services.Watchdog.HandleLeakWatchdog? HandleWatchdog { get; private set; }
+
         /// <summary>The config service, for windows that are not handed one.</summary>
         public static Kil0bitSystemMonitor.Services.ConfigService? ConfigService { get; private set; }
 
@@ -399,8 +402,13 @@ namespace Kil0bitSystemMonitor
 
                 s_alerts = new Kil0bitSystemMonitor.Services.Diagnostics.AlertMonitor(m_history!, Battery);
                 s_alerts.Raised += alert =>
-                    AlertToastWindow.ShowFor(alert, () => DiagnosticsWindow.ShowDiagnostics(3),
+                {
+                    Action onOpen = alert.Rule.Metric == Kil0bitSystemMonitor.Services.Diagnostics.AlertMetric.HandleCount
+                        ? () => TaskManagerWindow.ShowOrActivate(SharedProcessSampler, ViewModels.ProcessSortColumn.Handles)
+                        : () => DiagnosticsWindow.ShowDiagnostics(3);
+                    AlertToastWindow.ShowFor(alert, onOpen,
                         Kil0bitSystemMonitor.Ai.ExplainActions.ForAlert(alert));
+                };
 
                 // The watchdog reports; it never ends anything by itself. The click that does
                 // is on the card. Found is raised on a timer thread, so the card is built on
@@ -423,6 +431,44 @@ namespace Kil0bitSystemMonitor
                         }
                     }));
 
+                HandleWatchdog = new Kil0bitSystemMonitor.Services.Watchdog.HandleLeakWatchdog();
+                HandleWatchdog.Detected += findings =>
+                    Dispatcher.BeginInvoke(
+                        System.Windows.Threading.DispatcherPriority.Background,
+                        new Action(() =>
+                        {
+                            try
+                            {
+                                var now = DateTime.Now;
+                                foreach (var finding in findings)
+                                {
+                                    var rule = new Kil0bitSystemMonitor.Services.Diagnostics.AlertRule(
+                                        "handle-leak",
+                                        Kil0bitSystemMonitor.Services.Localization.UiText.Tr("Windows handle leak detected"),
+                                        Kil0bitSystemMonitor.Services.Diagnostics.AlertMetric.HandleCount,
+                                        finding.CriticalLimit,
+                                        Above: true,
+                                        SustainSeconds: 0,
+                                        Enabled: true);
+                                    var alert = new Kil0bitSystemMonitor.Services.Diagnostics.AlertEvent(
+                                        rule,
+                                        finding.Handles,
+                                        finding.FormatSummary(),
+                                        now);
+                                    if (s_alerts != null) s_alerts.RaiseExternal(alert);
+                                    else AlertToastWindow.ShowFor(
+                                        alert,
+                                        () => TaskManagerWindow.ShowOrActivate(SharedProcessSampler, ViewModels.ProcessSortColumn.Handles),
+                                        Kil0bitSystemMonitor.Ai.ExplainActions.ForAlert(alert));
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                Kil0bitSystemMonitor.Services.DiagnosticsLog.Error(
+                                    "handle-leak", "Showing handle leak warning failed", ex);
+                            }
+                        }));
+
                 ApplyDiagnosticsSettings();
 
                 // Battery wear needs a powercfg spawn, so it is resolved in the background
@@ -436,7 +482,9 @@ namespace Kil0bitSystemMonitor
                     if (e.PropertyName.StartsWith("Slowdown", StringComparison.Ordinal) ||
                         e.PropertyName.StartsWith("Alert", StringComparison.Ordinal) ||
                         e.PropertyName.StartsWith("Orphan", StringComparison.Ordinal) ||
-                        e.PropertyName == nameof(Kil0bitSystemMonitor.Models.AppConfig.WatchOrphanedSearches))
+                        e.PropertyName.StartsWith("HandleLeak", StringComparison.Ordinal) ||
+                        e.PropertyName == nameof(Kil0bitSystemMonitor.Models.AppConfig.WatchOrphanedSearches) ||
+                        e.PropertyName == nameof(Kil0bitSystemMonitor.Models.AppConfig.WatchHandleLeaks))
                     {
                         Dispatcher.BeginInvoke(new Action(ApplyDiagnosticsSettings));
                     }
@@ -527,6 +575,14 @@ namespace Kil0bitSystemMonitor
 
                     Watchdog.Enabled = config.WatchOrphanedSearches;
                     if (!config.WatchOrphanedSearches) OrphanToastWindow.CloseAll();
+                }
+
+                if (HandleWatchdog != null)
+                {
+                    HandleWatchdog.Options =
+                        Kil0bitSystemMonitor.Services.Watchdog.HandleLeakOptions.FromConfig(config);
+
+                    HandleWatchdog.Enabled = config.WatchHandleLeaks;
                 }
             }
             catch (Exception ex)
@@ -964,6 +1020,7 @@ namespace Kil0bitSystemMonitor
                 // not a lease on m_history or SharedProcessSampler — so stopping it first just
                 // silences its timer earliest; it does not have to precede anything below it.
                 Watchdog?.Dispose();
+                HandleWatchdog?.Dispose();
                 // Before the history: the alert monitor is subscribed to it, and the recorder
                 // holds a lease on the shared sampler.
                 s_alerts?.Dispose();

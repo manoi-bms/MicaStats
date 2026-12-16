@@ -481,6 +481,17 @@ namespace Kil0bitSystemMonitor.ViewModels
             Refresh();
         }
 
+        /// <summary>Forces descending sort on the chosen column without toggling (used by alert jump links).</summary>
+        public void SortDescendingBy(ProcessSortColumn column)
+        {
+            _sortColumn = column;
+            _sortDescending = true;
+            System.Threading.Interlocked.Increment(ref _queryVersion);
+            OnPropertyChanged(nameof(SortColumn));
+            OnPropertyChanged(nameof(SortDescending));
+            Refresh();
+        }
+
         public void Refresh()
         {
             if (_disposed) return;

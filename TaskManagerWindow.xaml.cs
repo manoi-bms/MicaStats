@@ -69,16 +69,18 @@ namespace Kil0bitSystemMonitor
         }
 
         /// <summary>Shows the window, or brings the existing one forward. Returns either.</summary>
-        public static TaskManagerWindow ShowOrActivate(ProcessSampler sampler)
+        public static TaskManagerWindow ShowOrActivate(ProcessSampler sampler, ProcessSortColumn? sortDescendingBy = null)
         {
             if (s_open != null)
             {
+                if (sortDescendingBy is { } col) s_open._model.SortDescendingBy(col);
                 if (s_open.WindowState == WindowState.Minimized) s_open.WindowState = WindowState.Normal;
                 s_open.Activate();
                 return s_open;
             }
 
             s_open = new TaskManagerWindow(sampler);
+            if (sortDescendingBy is { } initialCol) s_open._model.SortDescendingBy(initialCol);
             s_open.Show();
             return s_open;
         }

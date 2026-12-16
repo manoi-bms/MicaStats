@@ -487,6 +487,32 @@ namespace Kil0bitSystemMonitor.Models
             set { Set(ref _watchOrphanedSearches, value); }
         }
 
+        // Windows handle leak watchdog: enabled by default using a single low-cost kernel snapshot.
+        private bool _watchHandleLeaks = true;
+        private int _handleLeakCriticalThreshold = 10_000;
+        private int _handleLeakMinGrowth = 1_500;
+
+        /// <summary>Whether to watch for Windows kernel/GUI handle leaks and show a warning toast.</summary>
+        public bool WatchHandleLeaks
+        {
+            get => _watchHandleLeaks;
+            set { Set(ref _watchHandleLeaks, value); }
+        }
+
+        /// <summary>Absolute handle count ceiling for non-System processes before warning.</summary>
+        public int HandleLeakCriticalThreshold
+        {
+            get => _handleLeakCriticalThreshold;
+            set { Set(ref _handleLeakCriticalThreshold, Math.Clamp(value, 2_000, 200_000)); }
+        }
+
+        /// <summary>Minimum sustained handle growth over baseline before flagging a leak.</summary>
+        public int HandleLeakMinGrowth
+        {
+            get => _handleLeakMinGrowth;
+            set { Set(ref _handleLeakMinGrowth, Math.Clamp(value, 200, 50_000)); }
+        }
+
         /// <summary>Rule 3. Clamped so a hand-edited config cannot disable the guard entirely.</summary>
         public int OrphanCpuSecondsThreshold
         {

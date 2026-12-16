@@ -13,7 +13,8 @@ namespace Kil0bitSystemMonitor.Services.Diagnostics
         DiskSpaceFree,
         GpuUsage,
         BatteryHealth,
-        BatteryCharge
+        BatteryCharge,
+        HandleCount
     }
 
     /// <summary>What just happened to a rule.</summary>
@@ -55,6 +56,7 @@ namespace Kil0bitSystemMonitor.Services.Diagnostics
         {
             AlertMetric.CpuTemperature => "°C",
             AlertMetric.DiskSpaceFree => " GB",
+            AlertMetric.HandleCount => " handles",
             _ => "%",
         };
 
@@ -122,6 +124,12 @@ namespace Kil0bitSystemMonitor.Services.Diagnostics
         {
             get
             {
+                if (Rule.Metric == AlertMetric.HandleCount)
+                {
+                    return string.IsNullOrWhiteSpace(Detail)
+                        ? Value.ToString("N0", CultureInfo.InvariantCulture) + Rule.Unit
+                        : Detail;
+                }
                 string reading = Value.ToString("0.#", CultureInfo.InvariantCulture) + Rule.Unit;
                 string body = Rule.Above
                     ? reading + ", past the " + Rule.ThresholdText + " you set"

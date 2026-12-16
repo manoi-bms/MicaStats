@@ -542,6 +542,62 @@
                                 </ItemsControl>
                             </StackPanel>
                         </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource CardIcon}" Text="{x:Static hlp:UiGlyphs.Alert}" />
+                                        <TextBlock Style="{StaticResource CardHeader}" Text="{loc:Text 'Windows handle leak watch'}"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Style="{StaticResource QuickButton}" Click="OnOpenHandlesList"
+                                            Content="{loc:Text 'Inspect handles'}" />
+                                </Grid>
+
+                                <TextBlock Style="{StaticResource SpecLabel}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           Text="{loc:Text 'Detects processes whose kernel handle count climbs continuously without freeing handles, exceeds the critical limit, or approaches the Windows 10,000 GDI/USER handle quota.'}" />
+
+                                <CheckBox x:Name="WatchHandleLeaksCheck" Content="{loc:Text 'Warn when a Windows handle leak is detected'}"
+                                          Click="OnToggleHandleLeaks" Margin="0,0,0,8" />
+
+                                <StackPanel Orientation="Horizontal" Margin="24,0,0,10" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource SubLabel}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                               Text="{loc:Text 'Critical handle limit:'}" />
+                                    <TextBox x:Name="HandleLeakThresholdBox" Width="76" MinHeight="22" Padding="5,2" FontSize="11"
+                                             LostFocus="OnHandleThresholdLostFocus" KeyDown="OnAlertInputKeyDown" />
+                                    <TextBlock Style="{StaticResource SubLabel}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                               Text="{loc:Text 'handles'}" />
+                                </StackPanel>
+
+                                <TextBlock x:Name="HandleWatchStatusText" Style="{StaticResource SubLabel}" TextWrapping="Wrap" Margin="0,0,0,6" />
+
+                                <ItemsControl x:Name="TopHandlesList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,3">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="74" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Style="{StaticResource SpecValue}" Text="{Binding HandlesText}"
+                                                           Foreground="{Binding ValueBrush}"
+                                                           HorizontalAlignment="Right" Margin="0,0,10,0" />
+                                                <TextBlock Grid.Column="1" Style="{StaticResource SpecValue}"
+                                                           Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="2" Style="{StaticResource SubLabel}"
+                                                           Text="{Binding StatusText}" Margin="8,0,0,0" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

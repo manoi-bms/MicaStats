@@ -335,5 +335,21 @@
   "Bluetooth is off.": "ปิดบลูทูธอยู่",
   "Turn on Phone & tablet display above to accept Bluetooth connections.": "เปิด จอแสดงผลโทรศัพท์และแท็บเล็ต ด้านบนเพื่อรับการเชื่อมต่อผ่านบลูทูธ",
   "Bluetooth ready. Paired phones can connect automatically.": "บลูทูธพร้อมใช้งาน โทรศัพท์ที่จับคู่ไว้สามารถเชื่อมต่อได้อัตโนมัติ",
-  "Bluetooth radio is off or unavailable on this PC.": "บลูทูธบนพีซีนี้ปิดอยู่หรือไม่พร้อมใช้งาน"
+  "Bluetooth radio is off or unavailable on this PC.": "บลูทูธบนพีซีนี้ปิดอยู่หรือไม่พร้อมใช้งาน",
+  "Watch for Windows handle leaks": "ตรวจจับ Windows handle leak",
+  "Watches every process for runaway or continuously climbing Windows kernel, GDI, and USER handle counts and shows a warning before apps freeze or crash.": "เฝ้าติดตามทุกโปรเซสเมื่อจำนวน Windows kernel, GDI และ USER handle เพิ่มขึ้นต่อเนื่องผิดปกติหรือเกินเกณฑ์วิกฤต และแจ้งเตือนก่อนแอปค้างหรือปิดตัว",
+  "Windows handle leak watch": "การเฝ้าระวัง Windows handle leak",
+  "Inspect handles": "ตรวจสอบ Handle",
+  "Detects processes whose kernel handle count climbs continuously without freeing handles, exceeds the critical limit, or approaches the Windows 10,000 GDI/USER handle quota.": "ตรวจจับโปรเซสที่จำนวน kernel handle เพิ่มขึ้นต่อเนื่องโดยไม่คืนค่า เกินขีดจำกัดวิกฤต หรือใกล้แตะขีดจำกัด GDI/USER handle 10,000 ของ Windows",
+  "Warn when a Windows handle leak is detected": "แจ้งเตือนเมื่อตรวจพบ Windows handle leak",
+  "Critical handle limit:": "ขีดจำกัด handle วิกฤต:",
+  "handles": "handle",
+  "Top processes by open Windows handles right now:": "โปรเซสที่ใช้ Windows handle สูงสุดในขณะนี้:",
+  "Warning: {0} potential handle leak(s) detected.": "คำเตือน: ตรวจพบโปรเซสที่อาจเกิด handle leak จำนวน {0} รายการ",
+  "Leak (+{0})": "รั่วไหล (+{0})",
+  "PID {0}": "PID {0}",
+  "Windows handle leak detected": "ตรวจพบ Windows handle leak",
+  "{0} (PID {1}): {2} handles (+{3} in {4} min, ~{5}/min)": "{0} (PID {1}): ใช้ {2} handle (+{3} ใน {4} นาที, ~{5}/นาที)",
+  "{0} (PID {1}): {2} open handles (exceeded limit {3})": "{0} (PID {1}): เปิดใช้ {2} handle (เกินขีดจำกัด {3})",
+  "{0} (PID {1}): {2} GDI / {3} USER handles — nearing the Windows 10,000 UI limit": "{0} (PID {1}): ใช้ {2} GDI / {3} USER handle — ใกล้ขีดจำกัด UI 10,000 ของ Windows"
 }

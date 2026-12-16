@@ -1825,6 +1825,22 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
+                                <ui:FontIcon Glyph="&#xE7BA;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,20,0" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="{loc:Text 'Watch for Windows handle leaks'}" FontWeight="SemiBold" FontSize="15"/>
+                                    <TextBlock Text="{loc:Text 'Watches every process for runaway or continuously climbing Windows kernel, GDI, and USER handle counts and shows a warning before apps freeze or crash.'}" Opacity="0.65" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <ui:ToggleSwitch x:Name="WatchHandleLeaksToggle" Grid.Column="2" Toggled="OnDiagnosticsToggle" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+
+                        <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" BorderBrush="{DynamicResource SystemControlElevationBorderBrush}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,12" Padding="20,16">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <ui:FontIcon Glyph="&#xE83F;" FontSize="20" Foreground="{DynamicResource SystemAccentColorBrush}" Margin="0,0,20,0" VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="{loc:Text 'Battery in the taskbar'}" FontWeight="SemiBold" FontSize="15"/>
